@@ -70,6 +70,7 @@
   const matrixMonthsEl = document.getElementById('matrix-months');
 
   // Quick Add
+  const quickAddContainerEl = document.getElementById('quick-add-container');
   const formQuickAdd = document.getElementById('form-quick-add');
   const quickAddInput = document.getElementById('quick-add-input');
 
@@ -128,6 +129,9 @@
 
   const modalSync = document.getElementById('modal-sync');
   const importText = document.getElementById('import-text');
+
+  // Mobile Scroll Hide / Slide-Up Debounce Timer
+  let mobileScrollSettledTimer = null;
 
   // --- Date Helpers ---
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1439,8 +1443,26 @@
     });
   }
 
+  // --- Mobile Scroll Hide / Slide Up Handler ---
+  function handleMobileScrollHide() {
+    if (window.innerWidth > 680 || !quickAddContainerEl) return;
+
+    // Do not hide if quick add textarea is currently focused by user
+    if (document.activeElement === quickAddInput) return;
+
+    quickAddContainerEl.classList.add('is-scrolling-hidden');
+
+    clearTimeout(mobileScrollSettledTimer);
+    mobileScrollSettledTimer = setTimeout(() => {
+      quickAddContainerEl.classList.remove('is-scrolling-hidden');
+    }, 300);
+  }
+
   // --- Event Listeners Initialization ---
   function initEvents() {
+    // Mobile Scroll Listener for Add Word Container Hide/Show
+    window.addEventListener('scroll', handleMobileScrollHide, { passive: true });
+
     // Quick Add Form (Instant AI Auto-Add with Validation Check & Skeleton Shimmer Processing State)
     formQuickAdd.addEventListener('submit', (e) => {
       e.preventDefault();

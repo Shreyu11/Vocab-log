@@ -164,7 +164,7 @@ html, body {
     padding: 12px 14px 140px 14px;
   }
   .app-header {
-    position: relative !important; /* Non-sticky on mobile since search bar is separate sticky */
+    position: relative !important;
     top: auto !important;
     display: flex !important;
     justify-content: space-between !important;
@@ -550,7 +550,7 @@ html, body {
   flex-shrink: 0;
 }
 
-/* Mobile Sticky Bottom Container: Spacious 2-Line Stacked Layout (Strict 14px Font Size) */
+/* Mobile Sticky Bottom Container with Smooth Scroll Slide Down / Slide Up Effects */
 @media (max-width: 680px) {
   .quick-add-container {
     position: fixed;
@@ -563,6 +563,15 @@ html, body {
     border-radius: 16px 16px 0 0;
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)) 14px;
     box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .quick-add-container.is-scrolling-hidden {
+    transform: translateY(120%);
+    opacity: 0;
+    pointer-events: none;
   }
 
   .quick-add-box {
