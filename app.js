@@ -664,6 +664,7 @@
         if (currentActiveIdx >= 0 && items[currentActiveIdx]) {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           items[currentActiveIdx].click();
           currentActiveIdx = -1;
         }
@@ -703,10 +704,17 @@
     matches.forEach(item => {
       const div = document.createElement('div');
       div.className = 'autocomplete-item';
+      div.dataset.word = item.word;
       div.innerHTML = `
         <span class="autocomplete-word">${escapeHtml(item.word)}</span>
         <span class="autocomplete-sub">${escapeHtml(item.meaning || '')}</span>
       `;
+
+      div.addEventListener('mouseenter', () => {
+        dropdownEl.querySelectorAll('.autocomplete-item').forEach(el => el.classList.remove('active'));
+        div.classList.add('active');
+      });
+
       div.addEventListener('click', () => {
         setSearchVal(item.word);
         dropdownEl.classList.add('hidden');
@@ -748,13 +756,20 @@
           }
 
           quickAddDropdown.innerHTML = '';
-          suggestions.forEach(suggestedWord => {
+          suggestions.forEach((suggestedWord, index) => {
             const div = document.createElement('div');
             div.className = 'autocomplete-item';
+            div.dataset.word = suggestedWord;
             div.innerHTML = `
               <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
               <span class="autocomplete-sub">Add word</span>
             `;
+
+            div.addEventListener('mouseenter', () => {
+              quickAddDropdown.querySelectorAll('.autocomplete-item').forEach(el => el.classList.remove('active'));
+              div.classList.add('active');
+            });
+
             div.addEventListener('click', () => {
               quickAddInput.value = '';
               resetQuickAddInputHeight();
@@ -767,9 +782,19 @@
         }, 150);
       });
 
-      // Submit on Enter (without Shift)
+      // Submit on Enter (If suggestion item is active in dropdown, add THAT full word instead of raw input)
       quickAddInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
+          if (quickAddDropdown && !quickAddDropdown.classList.contains('hidden')) {
+            const activeItem = quickAddDropdown.querySelector('.autocomplete-item.active');
+            if (activeItem) {
+              e.preventDefault();
+              e.stopPropagation();
+              activeItem.click(); // Add the focused suggested word!
+              return;
+            }
+          }
+
           e.preventDefault();
           const val = quickAddInput.value.trim();
           if (!val) return;
@@ -802,10 +827,17 @@
         suggestions.forEach(suggestedWord => {
           const div = document.createElement('div');
           div.className = 'autocomplete-item';
+          div.dataset.word = suggestedWord;
           div.innerHTML = `
             <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
             <span class="autocomplete-sub">Suggest word</span>
           `;
+
+          div.addEventListener('mouseenter', () => {
+            modalWordDropdown.querySelectorAll('.autocomplete-item').forEach(el => el.classList.remove('active'));
+            div.classList.add('active');
+          });
+
           div.addEventListener('click', () => {
             inputWord.value = suggestedWord;
             modalWordDropdown.classList.add('hidden');
@@ -1466,6 +1498,16 @@
     // Quick Add Form (Instant AI Auto-Add with Validation Check & Skeleton Shimmer Processing State)
     formQuickAdd.addEventListener('submit', (e) => {
       e.preventDefault();
+
+      // If an autocomplete suggestion is highlighted/active in the dropdown, add THAT full word
+      if (quickAddDropdown && !quickAddDropdown.classList.contains('hidden')) {
+        const activeItem = quickAddDropdown.querySelector('.autocomplete-item.active');
+        if (activeItem) {
+          activeItem.click();
+          return;
+        }
+      }
+
       const val = quickAddInput.value.trim();
       if (!val) return;
       
