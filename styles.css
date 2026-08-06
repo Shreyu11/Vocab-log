@@ -199,7 +199,7 @@ html, body {
   color: var(--text-primary);
 }
 
-/* Header Search Bar (Desktop - Spans 100% of Column 2) */
+/* Header Search Bar (Desktop - Spans 100% of Column 2, Font Size: 14px) */
 .header-search-wrapper {
   width: 100%;
   max-width: 100%;
@@ -238,7 +238,7 @@ html, body {
   border: none;
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 14px; /* Strict 14px font size */
   color: var(--text-primary);
   outline: none;
   line-height: 38px;
@@ -247,6 +247,7 @@ html, body {
 .header-search-wrapper input::placeholder,
 .mobile-search-wrapper input::placeholder {
   color: var(--text-muted);
+  font-size: 14px; /* Strict 14px font size */
 }
 
 .clear-search-btn {
@@ -283,7 +284,7 @@ html, body {
   display: none;
 }
 
-/* Mobile Search Bar End-to-End on top of list */
+/* Mobile Search Bar End-to-End on top of list (Strict 14px font size) */
 .mobile-search-wrapper {
   width: 100%;
   height: 40px;
@@ -438,7 +439,7 @@ html, body {
 }
 
 /* ==========================================================================
-   AI-Style Quick Add Textarea Container (Auto-expands up to 5 lines max)
+   AI-Style Quick Add Textarea Container (Strict 14px Font Size)
    ========================================================================== */
 .quick-add-container {
   width: 100%;
@@ -461,7 +462,7 @@ html, body {
   box-shadow: 0 0 0 3px rgba(47, 52, 55, 0.08);
 }
 
-/* Textarea auto-expands from 40px min-height up to 120px max-height (~5 lines) */
+/* Textarea auto-expands from 40px min-height up to 120px max-height (~5 lines, Strict 14px font size) */
 .quick-add-box textarea {
   flex: 1;
   min-height: 40px;
@@ -469,7 +470,7 @@ html, body {
   border: none;
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 14px; /* Strict 14px font size */
   color: var(--text-primary);
   outline: none;
   resize: none;
@@ -481,19 +482,21 @@ html, body {
 
 .quick-add-box textarea::placeholder {
   color: var(--text-muted);
+  font-size: 14px; /* Strict 14px font size */
 }
 
 .btn-quick-add {
   height: 40px;
   min-height: 40px;
   border-radius: var(--radius-md);
+  font-size: 14px; /* Strict 14px font size */
   font-weight: 600;
   padding: 0 16px;
   margin-bottom: 2px;
   flex-shrink: 0;
 }
 
-/* Mobile Sticky Bottom Container: Spacious 2-Line Stacked Layout with Auto-Expanding Textarea */
+/* Mobile Sticky Bottom Container: Spacious 2-Line Stacked Layout (Strict 14px Font Size) */
 @media (max-width: 680px) {
   .quick-add-container {
     position: fixed;
@@ -522,7 +525,7 @@ html, body {
     min-height: 40px;
     max-height: 120px;
     padding: 8px 4px;
-    font-size: 13.5px;
+    font-size: 14px; /* Strict 14px font size */
   }
 
   .btn-quick-add {
@@ -531,6 +534,7 @@ html, body {
     min-height: 40px !important;
     justify-content: center;
     border-radius: var(--radius-sm);
+    font-size: 14px; /* Strict 14px font size */
     margin-bottom: 0;
   }
 }
@@ -579,13 +583,13 @@ html, body {
 }
 
 .autocomplete-word {
-  font-size: 13.5px;
+  font-size: 14px; /* Strict 14px font size */
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .autocomplete-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1355,7 +1359,7 @@ html, body {
   border: 1px solid var(--border-dark);
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 14px; /* Strict 14px font size */
   color: var(--text-primary);
   background: var(--bg-card);
   outline: none;
