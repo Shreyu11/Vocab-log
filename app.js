@@ -47,7 +47,7 @@
   let modalWordTimer = null;
   let pendingDeleteId = null;
 
-  // Track collapsible date section states
+  // Track collapsible date section states (Mobile only)
   const collapsedDateKeys = new Set();
   const userToggledDates = new Set();
 
@@ -877,6 +877,8 @@
       return dateB - dateA;
     });
 
+    const isMobile = window.innerWidth <= 680;
+
     sortedGroupKeys.forEach((dateKey, index) => {
       const items = groupsMap.get(dateKey);
       
@@ -884,24 +886,30 @@
       groupEl.className = 'date-group';
       groupEl.dataset.date = dateKey;
 
+      // On desktop: NEVER collapse date sections
       let isCollapsed = false;
-      if (userToggledDates.has(dateKey)) {
-        isCollapsed = collapsedDateKeys.has(dateKey);
-      } else {
-        isCollapsed = index >= 2;
-        if (isCollapsed) collapsedDateKeys.add(dateKey);
+      if (isMobile) {
+        if (userToggledDates.has(dateKey)) {
+          isCollapsed = collapsedDateKeys.has(dateKey);
+        } else {
+          isCollapsed = index >= 2;
+          if (isCollapsed) collapsedDateKeys.add(dateKey);
+        }
       }
 
       if (isCollapsed) {
         groupEl.classList.add('is-collapsed');
       }
 
-      // Chevron SVG icon
+      // Chevron SVG icon (Mobile only)
       const chevronSvg = `<svg class="date-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 
       const headerEl = document.createElement('div');
       headerEl.className = 'date-header';
-      headerEl.title = isCollapsed ? 'Click to expand' : 'Click to collapse';
+      if (isMobile) {
+        headerEl.title = isCollapsed ? 'Click to expand' : 'Click to collapse';
+      }
+      
       headerEl.innerHTML = `
         ${chevronSvg}
         <span class="date-title">${escapeHtml(dateKey)}</span>
@@ -909,16 +917,19 @@
         <span class="date-count-text">${items.length} ${items.length === 1 ? 'word' : 'words'}</span>
       `;
 
+      // Collapsible functionality enabled strictly on mobile view
       headerEl.addEventListener('click', () => {
-        userToggledDates.add(dateKey);
-        groupEl.classList.toggle('is-collapsed');
-        const nowCollapsed = groupEl.classList.contains('is-collapsed');
-        if (nowCollapsed) {
-          collapsedDateKeys.add(dateKey);
-        } else {
-          collapsedDateKeys.delete(dateKey);
+        if (window.innerWidth <= 680) {
+          userToggledDates.add(dateKey);
+          groupEl.classList.toggle('is-collapsed');
+          const nowCollapsed = groupEl.classList.contains('is-collapsed');
+          if (nowCollapsed) {
+            collapsedDateKeys.add(dateKey);
+          } else {
+            collapsedDateKeys.delete(dateKey);
+          }
+          headerEl.title = nowCollapsed ? 'Click to expand' : 'Click to collapse';
         }
-        headerEl.title = nowCollapsed ? 'Click to expand' : 'Click to collapse';
       });
 
       groupEl.appendChild(headerEl);
@@ -1584,6 +1595,11 @@
         }
       }
     }
+
+    // Window Resize listener to re-render feed layout cleanly
+    window.addEventListener('resize', () => {
+      renderWordsFeed();
+    });
 
     // Export / Import listeners
     document.getElementById('btn-export-md').addEventListener('click', exportMarkdown);

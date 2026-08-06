@@ -111,6 +111,23 @@ html, body {
   display: none !important;
 }
 
+/* Desktop View Specific Overrides: Disable Date Collapse Utility & Hide Chevron Icon */
+@media (min-width: 681px) {
+  .date-chevron {
+    display: none !important;
+  }
+  .date-header {
+    cursor: default !important;
+    background: transparent !important;
+  }
+  .date-header:hover {
+    background: transparent !important;
+  }
+  .date-group.is-collapsed .words-list {
+    display: flex !important;
+  }
+}
+
 /* Desktop vs Mobile Responsiveness */
 @media (max-width: 1024px) {
   .app-header {
