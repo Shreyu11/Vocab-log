@@ -1243,6 +1243,17 @@ html, body {
   margin-top: 10px;
 }
 
+.fc-nav-btn {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .sync-desc {
   font-size: 13px;
   color: var(--text-secondary);
