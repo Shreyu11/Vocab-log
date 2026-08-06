@@ -171,12 +171,22 @@
     return `${y}-${m}-${d}`;
   }
 
-  // --- Storage Management ---
+  // --- Storage Management & Data Migration ---
   function loadWords() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         wordsState = JSON.parse(stored);
+        
+        // Auto-repair any existing words in storage that are missing a USE-CASE sentence
+        let repaired = false;
+        wordsState.forEach(w => {
+          if (!w.example || w.example.trim() === '') {
+            w.example = generateFallbackUseCase(w.word, w.meaning);
+            repaired = true;
+          }
+        });
+        if (repaired) saveWords();
       } else {
         wordsState = [...INITIAL_WORDS];
         saveWords();
@@ -336,6 +346,7 @@
 
   // Generate robust, context-aware fallback use-case sentence when API provides none
   function generateFallbackUseCase(word, meaning) {
+    if (!word) return 'Used to demonstrate clear context in everyday vocabulary.';
     const w = word.trim();
     const lower = w.toLowerCase();
 
@@ -350,7 +361,7 @@
       `The report provided an excellent opportunity to ${lower} the main concepts.`
     ];
 
-    const idx = w.length % templates.length;
+    const idx = Math.abs(w.length) % templates.length;
     return templates[idx];
   }
 
