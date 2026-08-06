@@ -186,6 +186,19 @@
     return `${y}-${m}-${d}`;
   }
 
+  // --- Auto-expanding Quick Add Textarea Helper (Max 5 lines ~120px) ---
+  function autoResizeQuickAddInput() {
+    if (!quickAddInput) return;
+    quickAddInput.style.height = 'auto';
+    const newHeight = Math.min(quickAddInput.scrollHeight, 120);
+    quickAddInput.style.height = newHeight + 'px';
+  }
+
+  function resetQuickAddInputHeight() {
+    if (!quickAddInput) return;
+    quickAddInput.style.height = 'auto';
+  }
+
   // --- Storage Management & Data Migration ---
   function loadWords() {
     try {
@@ -630,7 +643,7 @@
         e.preventDefault();
         currentActiveIdx = (currentActiveIdx - 1 + items.length) % items.length;
         updateActiveItem(items);
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' && !e.shiftKey) {
         if (currentActiveIdx >= 0 && items[currentActiveIdx]) {
           e.preventDefault();
           e.stopPropagation();
@@ -698,41 +711,58 @@
       mobileSearchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, mobileSearchDropdown));
     }
 
-    // 2. Quick Add Box Autocomplete (Instant Auto-Add on click)
-    quickAddInput.addEventListener('input', (e) => {
-      const val = e.target.value.trim();
-      clearTimeout(quickAddTimer);
+    // 2. Quick Add Box Autocomplete (Auto-expands vertically up to 5 lines)
+    if (quickAddInput) {
+      quickAddInput.addEventListener('input', (e) => {
+        autoResizeQuickAddInput();
+        const val = e.target.value.trim();
+        clearTimeout(quickAddTimer);
 
-      if (val.length < 2) {
-        quickAddDropdown.classList.add('hidden');
-        return;
-      }
-
-      quickAddTimer = setTimeout(async () => {
-        const suggestions = await fetchWordSuggestions(val);
-        if (suggestions.length === 0) {
+        if (val.length < 2) {
           quickAddDropdown.classList.add('hidden');
           return;
         }
 
-        quickAddDropdown.innerHTML = '';
-        suggestions.forEach(suggestedWord => {
-          const div = document.createElement('div');
-          div.className = 'autocomplete-item';
-          div.innerHTML = `
-            <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
-            <span class="autocomplete-sub">Add word</span>
-          `;
-          div.addEventListener('click', () => {
-            quickAddInput.value = '';
+        quickAddTimer = setTimeout(async () => {
+          const suggestions = await fetchWordSuggestions(val);
+          if (suggestions.length === 0) {
             quickAddDropdown.classList.add('hidden');
-            aiAutoAddWord(suggestedWord);
+            return;
+          }
+
+          quickAddDropdown.innerHTML = '';
+          suggestions.forEach(suggestedWord => {
+            const div = document.createElement('div');
+            div.className = 'autocomplete-item';
+            div.innerHTML = `
+              <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
+              <span class="autocomplete-sub">Add word</span>
+            `;
+            div.addEventListener('click', () => {
+              quickAddInput.value = '';
+              resetQuickAddInputHeight();
+              quickAddDropdown.classList.add('hidden');
+              aiAutoAddWord(suggestedWord);
+            });
+            quickAddDropdown.appendChild(div);
           });
-          quickAddDropdown.appendChild(div);
-        });
-        quickAddDropdown.classList.remove('hidden');
-      }, 150);
-    });
+          quickAddDropdown.classList.remove('hidden');
+        }, 150);
+      });
+
+      // Submit on Enter (without Shift)
+      quickAddInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          const val = quickAddInput.value.trim();
+          if (!val) return;
+          quickAddInput.value = '';
+          resetQuickAddInputHeight();
+          if (quickAddDropdown) quickAddDropdown.classList.add('hidden');
+          aiAutoAddWord(val);
+        }
+      });
+    }
 
     // 3. Modal Word Autocomplete
     inputWord.addEventListener('input', (e) => {
@@ -1366,6 +1396,7 @@
       if (!val) return;
       
       quickAddInput.value = '';
+      resetQuickAddInputHeight();
       if (quickAddDropdown) quickAddDropdown.classList.add('hidden');
       aiAutoAddWord(val);
     });

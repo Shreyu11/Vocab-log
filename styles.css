@@ -433,7 +433,7 @@ html, body {
 }
 
 /* ==========================================================================
-   AI-Style Quick Add Input Box (Sticky Bottom Container on Mobile)
+   AI-Style Quick Add Textarea Container (Auto-expands up to 5 lines max)
    ========================================================================== */
 .quick-add-container {
   width: 100%;
@@ -441,7 +441,7 @@ html, body {
 
 .quick-add-box {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   background: var(--bg-card);
   border: 1px solid var(--border-dark);
   border-radius: var(--radius-lg);
@@ -456,18 +456,25 @@ html, body {
   box-shadow: 0 0 0 3px rgba(47, 52, 55, 0.08);
 }
 
-.quick-add-box input {
+/* Textarea auto-expands from 40px min-height up to 120px max-height (~5 lines) */
+.quick-add-box textarea {
   flex: 1;
-  height: 40px;
+  min-height: 40px;
+  max-height: 120px; /* ~5 lines @ 20px line-height + 20px padding */
   border: none;
   background: transparent;
   font-family: var(--font-sans);
   font-size: 14px;
   color: var(--text-primary);
   outline: none;
+  resize: none;
+  line-height: 20px;
+  padding: 10px 0;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
-.quick-add-box input::placeholder {
+.quick-add-box textarea::placeholder {
   color: var(--text-muted);
 }
 
@@ -477,9 +484,11 @@ html, body {
   border-radius: var(--radius-md);
   font-weight: 600;
   padding: 0 16px;
+  margin-bottom: 2px;
+  flex-shrink: 0;
 }
 
-/* Mobile Sticky Bottom Container: Spacious 2-Line Layout */
+/* Mobile Sticky Bottom Container: Spacious 2-Line Stacked Layout with Auto-Expanding Textarea */
 @media (max-width: 680px) {
   .quick-add-container {
     position: fixed;
@@ -498,16 +507,16 @@ html, body {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 12px;
+    padding: 10px 12px;
     border-radius: var(--radius-md);
     box-shadow: none;
   }
 
-  .quick-add-box input {
+  .quick-add-box textarea {
     width: 100%;
-    height: 40px !important;
-    min-height: 40px !important;
-    padding: 0 8px;
+    min-height: 40px;
+    max-height: 120px;
+    padding: 8px 4px;
     font-size: 13.5px;
   }
 
@@ -517,6 +526,7 @@ html, body {
     min-height: 40px !important;
     justify-content: center;
     border-radius: var(--radius-sm);
+    margin-bottom: 0;
   }
 }
 
