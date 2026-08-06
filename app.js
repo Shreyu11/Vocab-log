@@ -254,7 +254,53 @@
     window.speechSynthesis.speak(utterance);
   }
 
-  // --- Instant AI Auto-Add Word (Bypasses Confirmation Modal) ---
+  // --- Skeleton Shimmer Helper for Instant AI Auto-Add ---
+  function renderSkeletonCard(skeletonId, wordText) {
+    const todayFormatted = formatDateToRequired(new Date());
+
+    let firstDateGroup = wordsFeedEl.querySelector('.date-group');
+    let firstGroupTitle = firstDateGroup ? firstDateGroup.querySelector('.date-title')?.textContent : null;
+
+    let targetListEl;
+    if (firstDateGroup && firstGroupTitle === todayFormatted) {
+      targetListEl = firstDateGroup.querySelector('.words-list');
+    } else {
+      const newGroup = document.createElement('div');
+      newGroup.className = 'date-group';
+      newGroup.innerHTML = `
+        <div class="date-header">
+          <span class="date-title">${escapeHtml(todayFormatted)}</span>
+          <div class="date-divider"></div>
+          <span class="date-count-text">Adding word...</span>
+        </div>
+        <div class="words-list"></div>
+      `;
+      wordsFeedEl.insertBefore(newGroup, wordsFeedEl.firstChild);
+      targetListEl = newGroup.querySelector('.words-list');
+      if (emptyStateEl) emptyStateEl.classList.add('hidden');
+    }
+
+    const skCard = document.createElement('article');
+    skCard.className = 'skeleton-card';
+    skCard.id = skeletonId;
+
+    skCard.innerHTML = `
+      <div class="skeleton-header-row">
+        <div class="skeleton-shimmer skeleton-title"></div>
+        <div class="skeleton-shimmer skeleton-badge"></div>
+      </div>
+      <div class="skeleton-shimmer skeleton-text"></div>
+      <div class="skeleton-shimmer skeleton-text-short"></div>
+      <div class="skeleton-box">
+        <div class="skeleton-shimmer skeleton-box-line"></div>
+      </div>
+    `;
+
+    targetListEl.insertBefore(skCard, targetListEl.firstChild);
+    skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // --- Instant AI Auto-Add Word with Skeleton Shimmer Processing State ---
   async function aiAutoAddWord(wordText) {
     if (!wordText || !wordText.trim()) return;
     const cleanWord = wordText.trim();
@@ -265,26 +311,21 @@
     // Check duplicate first
     if (checkDuplicateAndShowPopup(formattedWord)) return;
 
+    const skeletonId = 'sk-' + Date.now();
+    const startTime = Date.now();
+
+    // 1. Instantly render skeleton shimmer card to show processing state
+    renderSkeletonCard(skeletonId, formattedWord);
+
     const todayIso = getTodayIso();
     const todayFormatted = formatDateToRequired(new Date());
-
     const newId = 'w-' + Date.now();
-    let wordEntry = {
-      id: newId,
-      word: formattedWord,
-      pronunciation: '',
-      meaning: 'Analyzing definition...',
-      example: generateFallbackUseCase(formattedWord, ''),
-      date: todayIso,
-      dateFormatted: todayFormatted
-    };
 
-    // Prepend immediately for instant feedback without modal
-    wordsState.unshift(wordEntry);
-    saveWords();
-    renderApp();
+    let fetchedMeaning = '';
+    let fetchedPron = '';
+    let fetchedExample = '';
 
-    // Fetch Dictionary & Use-case details asynchronously
+    // 2. Fetch Dictionary & Use-case details asynchronously
     try {
       const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
       if (resp.ok) {
@@ -297,51 +338,63 @@
             phonetic = entry.phonetics.find(p => p.text)?.text || '';
           }
           if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
-
-          let meaningText = '';
-          let exampleText = '';
+          fetchedPron = phonetic;
 
           if (entry.meanings && entry.meanings.length > 0) {
             for (const m of entry.meanings) {
               if (m.definitions && m.definitions.length > 0) {
                 for (const defObj of m.definitions) {
-                  if (!meaningText && defObj.definition) meaningText = defObj.definition;
-                  if (!exampleText && defObj.example) exampleText = defObj.example;
-                  if (meaningText && exampleText) break;
+                  if (!fetchedMeaning && defObj.definition) fetchedMeaning = defObj.definition;
+                  if (!fetchedExample && defObj.example) fetchedExample = defObj.example;
+                  if (fetchedMeaning && fetchedExample) break;
                 }
               }
-              if (meaningText && exampleText) break;
+              if (fetchedMeaning && fetchedExample) break;
             }
           }
-
-          if (meaningText) wordEntry.meaning = meaningText;
-          else wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
-
-          if (phonetic) wordEntry.pronunciation = phonetic;
-
-          if (exampleText) {
-            wordEntry.example = exampleText.replace(/^"|"$/g, '');
-          } else {
-            wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
-          }
         }
-      } else {
-        wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
-        wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
       }
     } catch (e) {
-      wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
-      wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
+      console.warn('API lookup failed, falling back to smart generation', e);
     }
 
+    // Ensure smooth processing state (minimum 800ms shimmer pulse)
+    const elapsedTime = Date.now() - startTime;
+    const minDelay = 800;
+    if (elapsedTime < minDelay) {
+      await new Promise(resolve => setTimeout(resolve, minDelay - elapsedTime));
+    }
+
+    if (!fetchedMeaning) {
+      fetchedMeaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
+    }
+
+    if (fetchedExample) {
+      fetchedExample = fetchedExample.replace(/^"|"$/g, '');
+    } else {
+      fetchedExample = generateFallbackUseCase(formattedWord, fetchedMeaning);
+    }
+
+    const wordEntry = {
+      id: newId,
+      word: formattedWord,
+      pronunciation: fetchedPron,
+      meaning: fetchedMeaning,
+      example: fetchedExample,
+      date: todayIso,
+      dateFormatted: todayFormatted
+    };
+
+    // 3. Prepend to state, save, and replace skeleton card with real word card
+    wordsState.unshift(wordEntry);
     saveWords();
     renderApp();
 
-    // Scroll to the newly added word card
+    // Scroll to the newly added word card smoothly
     setTimeout(() => {
       const el = document.querySelector(`article[data-id="${newId}"]`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 100);
+    }, 50);
   }
 
   // Generate robust, context-aware fallback use-case sentence when API provides none
@@ -1063,7 +1116,7 @@
 
   // --- Event Listeners Initialization ---
   function initEvents() {
-    // Quick Add Form (Instant AI Auto-Add - Bypasses Confirmation Modal)
+    // Quick Add Form (Instant AI Auto-Add with Skeleton Shimmer Processing State)
     formQuickAdd.addEventListener('submit', (e) => {
       e.preventDefault();
       const val = quickAddInput.value.trim();
