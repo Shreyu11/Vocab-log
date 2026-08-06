@@ -714,6 +714,9 @@
   // --- Mobile Activity Modal Sheet ---
   function openMobileActivity() {
     const cardContent = document.getElementById('analytics-card').cloneNode(true);
+    // Remove redundant title header in mobile bottom sheet
+    const headerInside = cardContent.querySelector('.analytics-header');
+    if (headerInside) headerInside.remove();
     mobileActivityBody.innerHTML = '';
     mobileActivityBody.appendChild(cardContent);
     modalActivity.classList.remove('hidden');

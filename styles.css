@@ -562,23 +562,32 @@ html, body {
 .matrix-body {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
   position: relative;
   overflow: visible;
   width: 100%;
 }
 
+/* Day labels sit in a 7-row grid aligned 1-to-1 with matrix-grid */
 .matrix-days-labels {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
   font-size: 9px;
   color: var(--text-muted);
-  height: 100%;
   user-select: none;
   flex-shrink: 0;
   width: 16px;
+  line-height: 1;
 }
+
+.matrix-days-labels span {
+  display: flex;
+  align-items: center;
+}
+
+.matrix-days-labels span:nth-child(1) { grid-row: 2; } /* Mon = Row 2 */
+.matrix-days-labels span:nth-child(2) { grid-row: 4; } /* Wed = Row 4 */
+.matrix-days-labels span:nth-child(3) { grid-row: 6; } /* Fri = Row 6 */
 
 .matrix-grid {
   flex: 1;
