@@ -835,7 +835,7 @@ html, body {
 }
 
 /* ==========================================================================
-   Date Grouped Feed & Collapsible Word Cards
+   Date Grouped Feed & Collapsible Word Cards (Primary & Secondary Meanings)
    ========================================================================== */
 .words-feed {
   display: flex;
@@ -1011,11 +1011,33 @@ html, body {
   border-color: #fca5a5;
 }
 
+/* Primary & Secondary Meanings Container */
 .word-meaning {
   font-size: 13.5px;
   color: var(--text-primary);
   line-height: 1.5;
   margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.meaning-item {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.meaning-num {
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.meaning-content {
+  flex: 1;
 }
 
 .word-example-box {

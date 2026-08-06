@@ -11,7 +11,7 @@
       id: 'w-1',
       word: 'Industrious',
       pronunciation: '/ɪnˈdʌs.tri.əs/',
-      meaning: 'diligent and hard-working.',
+      meaning: '1. diligent and hard-working.\n2. characterized by enticement or constant activity.',
       example: 'She was industrious enough to finish the report a full week before the deadline.',
       date: '2026-08-02', // 02 Aug 2026
       dateFormatted: '02 Aug 2026'
@@ -20,7 +20,7 @@
       id: 'w-2',
       word: 'Predicament',
       pronunciation: '/prɪˈdɪk.ə.mənt/',
-      meaning: 'a difficult, unpleasant, or embarrassing situation.',
+      meaning: '1. a difficult, unpleasant, or embarrassing situation.\n2. a category of logical or philosophical assertion.',
       example: 'Losing his passport the night before the flight left him in quite a predicament.',
       date: '2026-08-02', // 02 Aug 2026
       dateFormatted: '02 Aug 2026'
@@ -216,6 +216,35 @@
     }
   }
 
+  // --- Helper to extract Primary & Secondary Meanings from Dictionary API Entry ---
+  function extractPrimaryAndSecondaryMeanings(entry) {
+    if (!entry || !entry.meanings || entry.meanings.length === 0) return '';
+    
+    const definitionsList = [];
+    
+    for (const m of entry.meanings) {
+      if (m.definitions && m.definitions.length > 0) {
+        for (const defObj of m.definitions) {
+          if (defObj.definition && defObj.definition.trim()) {
+            const cleanDef = defObj.definition.trim();
+            if (!definitionsList.includes(cleanDef)) {
+              definitionsList.push(cleanDef);
+              if (definitionsList.length >= 2) break;
+            }
+          }
+        }
+      }
+      if (definitionsList.length >= 2) break;
+    }
+
+    if (definitionsList.length >= 2) {
+      return `1. ${definitionsList[0]}\n2. ${definitionsList[1]}`;
+    } else if (definitionsList.length === 1) {
+      return definitionsList[0];
+    }
+    return '';
+  }
+
   // --- Check Duplicate Word Popup ---
   function checkDuplicateAndShowPopup(wordVal) {
     if (!wordVal) return false;
@@ -329,7 +358,7 @@
     skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // --- Instant AI Auto-Add Word with Skeleton Shimmer Processing State ---
+  // --- Instant AI Auto-Add Word with Primary & Secondary Meanings ---
   async function aiAutoAddWord(wordText) {
     if (!wordText || !wordText.trim()) return;
     const cleanWord = wordText.trim();
@@ -354,7 +383,7 @@
     let fetchedPron = '';
     let fetchedExample = '';
 
-    // 2. Fetch Dictionary & Use-case details asynchronously
+    // 2. Fetch Dictionary & Use-case details asynchronously (Primary & Secondary Meanings)
     try {
       const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
       if (resp.ok) {
@@ -369,16 +398,21 @@
           if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
           fetchedPron = phonetic;
 
+          // Extract Primary & Secondary meanings
+          fetchedMeaning = extractPrimaryAndSecondaryMeanings(entry);
+
+          // Find example
           if (entry.meanings && entry.meanings.length > 0) {
             for (const m of entry.meanings) {
               if (m.definitions && m.definitions.length > 0) {
                 for (const defObj of m.definitions) {
-                  if (!fetchedMeaning && defObj.definition) fetchedMeaning = defObj.definition;
-                  if (!fetchedExample && defObj.example) fetchedExample = defObj.example;
-                  if (fetchedMeaning && fetchedExample) break;
+                  if (defObj.example) {
+                    fetchedExample = defObj.example;
+                    break;
+                  }
                 }
               }
-              if (fetchedMeaning && fetchedExample) break;
+              if (fetchedExample) break;
             }
           }
         }
@@ -451,7 +485,7 @@
     return templates[idx];
   }
 
-  // --- Dictionary Auto-Fill API (for Modal if opened manually) ---
+  // --- Dictionary Auto-Fill API (Primary & Secondary Meanings) ---
   async function fetchDictionaryData(wordText) {
     if (!wordText || !wordText.trim()) {
       autofillHint.textContent = 'Please enter a word first!';
@@ -477,19 +511,20 @@
         }
         if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
 
-        let meaningText = '';
-        let exampleText = '';
+        const meaningText = extractPrimaryAndSecondaryMeanings(entry);
 
+        let exampleText = '';
         if (entry.meanings && entry.meanings.length > 0) {
           for (const m of entry.meanings) {
             if (m.definitions && m.definitions.length > 0) {
               for (const defObj of m.definitions) {
-                if (!meaningText && defObj.definition) meaningText = defObj.definition;
-                if (!exampleText && defObj.example) exampleText = defObj.example;
-                if (meaningText && exampleText) break;
+                if (defObj.example) {
+                  exampleText = defObj.example;
+                  break;
+                }
               }
             }
-            if (meaningText && exampleText) break;
+            if (exampleText) break;
           }
         }
 
@@ -498,7 +533,7 @@
         if (!exampleText) exampleText = generateFallbackUseCase(wordText, meaningText);
         if (!inputExample.value) inputExample.value = exampleText;
 
-        autofillHint.textContent = 'Successfully filled details from dictionary!';
+        autofillHint.textContent = 'Successfully filled primary & secondary details!';
         autofillHint.style.color = '#16a34a';
       }
     } catch (err) {
@@ -762,8 +797,6 @@
       groupEl.className = 'date-group';
       groupEl.dataset.date = dateKey;
 
-      // Determine initial collapsed state:
-      // Latest 2 dates (index < 2) expanded by default; index >= 2 collapsed by default unless user toggled
       let isCollapsed = false;
       if (userToggledDates.has(dateKey)) {
         isCollapsed = collapsedDateKeys.has(dateKey);
@@ -884,6 +917,30 @@
     });
   }
 
+  // Format Primary & Secondary Meanings HTML
+  function formatMeaningHtml(meaningStr) {
+    if (!meaningStr) return '';
+    const clean = escapeHtml(meaningStr);
+
+    if (clean.includes('1. ') && clean.includes('2. ')) {
+      const parts = clean.split('\n');
+      let html = '';
+      parts.forEach(p => {
+        const trimmed = p.trim();
+        if (trimmed.startsWith('1. ')) {
+          html += `<div class="meaning-item"><span class="meaning-num">1.</span><span class="meaning-content">${trimmed.substring(3)}</span></div>`;
+        } else if (trimmed.startsWith('2. ')) {
+          html += `<div class="meaning-item"><span class="meaning-num">2.</span><span class="meaning-content">${trimmed.substring(3)}</span></div>`;
+        } else if (trimmed) {
+          html += `<div class="meaning-item"><span class="meaning-content">${trimmed}</span></div>`;
+        }
+      });
+      return html;
+    }
+
+    return `<div class="meaning-item"><span class="meaning-content">${clean}</span></div>`;
+  }
+
   // Create Word Card
   function createWordCard(item) {
     const card = document.createElement('article');
@@ -904,6 +961,8 @@
     // Official Lucide: trash-2
     const trashSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
 
+    const meaningHtml = formatMeaningHtml(item.meaning);
+
     card.innerHTML = `
       <div class="word-card-header">
         <div class="word-heading-wrap">
@@ -918,7 +977,7 @@
           </button>
         </div>
       </div>
-      <p class="word-meaning">${escapeHtml(item.meaning)}</p>
+      <div class="word-meaning">${meaningHtml}</div>
       ${exampleHtml}
     `;
 
@@ -1070,7 +1129,7 @@
     fcWordEl.textContent = currentWord.word;
     fcPronEl.textContent = currentWord.pronunciation || '/—/';
     fcAudioBtn.dataset.word = currentWord.word;
-    fcMeaningEl.textContent = currentWord.meaning;
+    fcMeaningEl.innerHTML = formatMeaningHtml(currentWord.meaning);
 
     if (currentWord.example) {
       fcExampleEl.textContent = `"${currentWord.example}"`;
