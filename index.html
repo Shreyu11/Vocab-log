@@ -13,7 +13,7 @@
 <body>
   <div class="app-container">
     
-    <!-- Top Header with Search Integrated -->
+    <!-- Top Header -->
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon">📖</div>
@@ -23,8 +23,8 @@
         </div>
       </div>
 
-      <!-- Integrated Header Search Bar with Autocomplete Dropdown -->
-      <div class="header-search-wrapper" id="search-wrapper">
+      <!-- Integrated Header Search Bar (Desktop View Only) -->
+      <div class="header-search-wrapper desktop-search-only" id="search-wrapper">
         <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="text" id="search-input" placeholder="Search words, meanings, examples... (Press '/')" autocomplete="off">
         <button id="clear-search" class="clear-search-btn hidden" title="Clear search">&times;</button>
@@ -34,8 +34,8 @@
         <div id="search-autocomplete" class="autocomplete-dropdown hidden"></div>
       </div>
 
+      <!-- Right-Aligned Header Action Buttons (3 Icon Buttons on Mobile) -->
       <div class="header-actions">
-        <!-- Mobile-Only Activity Button -->
         <button id="btn-mobile-activity" class="btn btn-secondary btn-icon-mobile activity-mobile-only" title="View Activity">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           <span class="btn-text">Activity</span>
@@ -54,11 +54,19 @@
     <!-- 2-Column Layout (70% / 30% with Separator) -->
     <div class="app-layout">
       
-      <!-- Column 1 (70%): Input box & Word Listing -->
+      <!-- Column 1 (70%): Search Bar, Quick Add & Word Listing -->
       <div class="layout-main">
-        
-        <!-- AI-Style Chat Input Box with Plus Icon on Left -->
-        <section class="quick-add-container">
+
+        <!-- Mobile End-to-End Search Bar (Visible on Mobile Top of List) -->
+        <div class="mobile-search-wrapper mobile-search-only" id="mobile-search-wrapper">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="mobile-search-input" placeholder="Search words, meanings, examples..." autocomplete="off">
+          <button id="mobile-clear-search" class="clear-search-btn hidden" title="Clear search">&times;</button>
+          <div id="mobile-search-autocomplete" class="autocomplete-dropdown hidden"></div>
+        </div>
+
+        <!-- AI-Style Chat Input Box (Top of list on Desktop, Sticky Bottom Bar on Mobile) -->
+        <section class="quick-add-container" id="quick-add-container">
           <form id="form-quick-add" class="quick-add-box" style="position: relative;">
             <input type="text" id="quick-add-input" placeholder="Add the new words you came across today" autocomplete="off">
             <button type="submit" class="btn btn-primary btn-quick-add">

@@ -50,8 +50,16 @@
   const wordsFeedEl = document.getElementById('words-feed');
   const emptyStateEl = document.getElementById('empty-state');
   const emptyStateMsgEl = document.getElementById('empty-state-msg');
+  
+  // Search Elements (Desktop & Mobile)
   const searchInput = document.getElementById('search-input');
   const clearSearchBtn = document.getElementById('clear-search');
+  const searchDropdown = document.getElementById('search-autocomplete');
+
+  const mobileSearchInput = document.getElementById('mobile-search-input');
+  const mobileClearSearchBtn = document.getElementById('mobile-clear-search');
+  const mobileSearchDropdown = document.getElementById('mobile-search-autocomplete');
+
   const matrixGridEl = document.getElementById('matrix-grid');
   const matrixMonthsEl = document.getElementById('matrix-months');
 
@@ -60,7 +68,6 @@
   const quickAddInput = document.getElementById('quick-add-input');
 
   // Autocomplete Dropdowns
-  const searchDropdown = document.getElementById('search-autocomplete');
   const quickAddDropdown = document.getElementById('quick-add-autocomplete');
   const modalWordDropdown = document.getElementById('modal-word-autocomplete');
 
@@ -200,9 +207,7 @@
       btnViewDuplicate.onclick = () => {
         closeModal(modalDuplicate);
         closeModal(modalWord);
-        searchInput.value = existing.word;
-        searchQuery = existing.word.toLowerCase();
-        clearSearchBtn.classList.remove('hidden');
+        setSearchVal(existing.word);
         renderWordsFeed();
         
         setTimeout(() => {
@@ -215,6 +220,15 @@
       return true;
     }
     return false;
+  }
+
+  function setSearchVal(val) {
+    searchQuery = val.trim().toLowerCase();
+    if (searchInput) searchInput.value = val;
+    if (mobileSearchInput) mobileSearchInput.value = val;
+    const hasValue = searchQuery !== '';
+    if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !hasValue);
+    if (mobileClearSearchBtn) mobileClearSearchBtn.classList.toggle('hidden', !hasValue);
   }
 
   // --- Speech Synthesis Pronunciation ---
@@ -300,6 +314,7 @@
 
   // --- Keyboard Up/Down/Enter Navigation Helper ---
   function attachDropdownKeyboardNav(inputEl, dropdownEl) {
+    if (!inputEl || !dropdownEl) return;
     let currentActiveIdx = -1;
 
     function updateActiveItem(items) {
@@ -345,43 +360,54 @@
     observer.observe(dropdownEl, { childList: true });
   }
 
+  // --- Search Autocomplete Handler ---
+  function handleSearchInput(val, dropdownEl) {
+    setSearchVal(val);
+
+    if (!searchQuery) {
+      if (dropdownEl) dropdownEl.classList.add('hidden');
+      renderWordsFeed();
+      return;
+    }
+
+    const matches = wordsState.filter(w => 
+      w.word.toLowerCase().includes(searchQuery) || (w.meaning && w.meaning.toLowerCase().includes(searchQuery))
+    ).slice(0, 5);
+
+    if (matches.length === 0 || !dropdownEl) {
+      if (dropdownEl) dropdownEl.classList.add('hidden');
+      renderWordsFeed();
+      return;
+    }
+
+    dropdownEl.innerHTML = '';
+    matches.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'autocomplete-item';
+      div.innerHTML = `
+        <span class="autocomplete-word">${escapeHtml(item.word)}</span>
+        <span class="autocomplete-sub">${escapeHtml(item.meaning || '')}</span>
+      `;
+      div.addEventListener('click', () => {
+        setSearchVal(item.word);
+        dropdownEl.classList.add('hidden');
+        renderWordsFeed();
+      });
+      dropdownEl.appendChild(div);
+    });
+    dropdownEl.classList.remove('hidden');
+    renderWordsFeed();
+  }
+
   // --- Autocomplete System ---
   function initAutocomplete() {
-    // 1. Search Autocomplete (Searches existing logged words)
-    searchInput.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      if (!q) {
-        searchDropdown.classList.add('hidden');
-        return;
-      }
-      const matches = wordsState.filter(w => 
-        w.word.toLowerCase().includes(q) || (w.meaning && w.meaning.toLowerCase().includes(q))
-      ).slice(0, 5);
-
-      if (matches.length === 0) {
-        searchDropdown.classList.add('hidden');
-        return;
-      }
-
-      searchDropdown.innerHTML = '';
-      matches.forEach(item => {
-        const div = document.createElement('div');
-        div.className = 'autocomplete-item';
-        div.innerHTML = `
-          <span class="autocomplete-word">${escapeHtml(item.word)}</span>
-          <span class="autocomplete-sub">${escapeHtml(item.meaning || '')}</span>
-        `;
-        div.addEventListener('click', () => {
-          searchInput.value = item.word;
-          searchQuery = item.word.toLowerCase();
-          clearSearchBtn.classList.remove('hidden');
-          searchDropdown.classList.add('hidden');
-          renderWordsFeed();
-        });
-        searchDropdown.appendChild(div);
-      });
-      searchDropdown.classList.remove('hidden');
-    });
+    // 1. Search Autocomplete (Desktop & Mobile)
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, searchDropdown));
+    }
+    if (mobileSearchInput) {
+      mobileSearchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, mobileSearchDropdown));
+    }
 
     // 2. Quick Add Box Autocomplete (Dictionary Word Completion API)
     quickAddInput.addEventListener('input', (e) => {
@@ -461,14 +487,16 @@
 
     // Attach Keyboard Navigation to all dropdowns
     attachDropdownKeyboardNav(searchInput, searchDropdown);
+    attachDropdownKeyboardNav(mobileSearchInput, mobileSearchDropdown);
     attachDropdownKeyboardNav(quickAddInput, quickAddDropdown);
     attachDropdownKeyboardNav(inputWord, modalWordDropdown);
 
     // Close autocomplete on click outside
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('#search-wrapper')) searchDropdown.classList.add('hidden');
-      if (!e.target.closest('#form-quick-add')) quickAddDropdown.classList.add('hidden');
-      if (!e.target.closest('#modal-word')) modalWordDropdown.classList.add('hidden');
+      if (!e.target.closest('#search-wrapper') && searchDropdown) searchDropdown.classList.add('hidden');
+      if (!e.target.closest('#mobile-search-wrapper') && mobileSearchDropdown) mobileSearchDropdown.classList.add('hidden');
+      if (!e.target.closest('#form-quick-add') && quickAddDropdown) quickAddDropdown.classList.add('hidden');
+      if (!e.target.closest('#modal-word') && modalWordDropdown) modalWordDropdown.classList.add('hidden');
     });
   }
 
@@ -664,9 +692,7 @@
         cell.dataset.tooltip = tooltipText;
 
         cell.addEventListener('click', () => {
-          searchInput.value = dateNoZeroStr;
-          searchQuery = dateNoZeroStr.toLowerCase();
-          clearSearchBtn.classList.remove('hidden');
+          setSearchVal(dateNoZeroStr);
           renderWordsFeed();
         });
 
@@ -947,21 +973,24 @@
       if (quickAddDropdown) quickAddDropdown.classList.add('hidden');
     });
 
-    // Clear Search Button
-    clearSearchBtn.addEventListener('click', () => {
-      searchInput.value = '';
-      searchQuery = '';
-      clearSearchBtn.classList.add('hidden');
+    // Clear Search Buttons (Desktop & Mobile)
+    const clearSearch = () => {
+      setSearchVal('');
       if (searchDropdown) searchDropdown.classList.add('hidden');
-      searchInput.focus();
+      if (mobileSearchDropdown) mobileSearchDropdown.classList.add('hidden');
       renderWordsFeed();
-    });
+    };
+
+    if (clearSearchBtn) clearSearchBtn.addEventListener('click', clearSearch);
+    if (mobileClearSearchBtn) mobileClearSearchBtn.addEventListener('click', clearSearch);
 
     // Keyboard Hotkey '/' for search
     window.addEventListener('keydown', (e) => {
-      if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== quickAddInput && !isModalOpen()) {
+      const activeEl = document.activeElement;
+      if (e.key === '/' && activeEl !== searchInput && activeEl !== mobileSearchInput && activeEl !== quickAddInput && !isModalOpen()) {
         e.preventDefault();
-        searchInput.focus();
+        const targetInput = window.innerWidth <= 680 ? mobileSearchInput : searchInput;
+        if (targetInput) targetInput.focus();
       } else if (e.key === 'Escape') {
         if (isModalOpen()) {
           closeModal(modalWord);
@@ -969,8 +998,8 @@
           closeModal(modalSync);
           closeModal(modalActivity);
           closeModal(modalDuplicate);
-        } else if (document.activeElement === searchInput) {
-          searchInput.blur();
+        } else if (activeEl === searchInput || activeEl === mobileSearchInput) {
+          activeEl.blur();
         }
       } else if (!modalFlashcards.classList.contains('hidden')) {
         if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {

@@ -74,12 +74,6 @@ html, body {
   padding: 24px 20px 80px 20px;
 }
 
-@media (max-width: 640px) {
-  .app-container {
-    padding: 16px 14px 60px 14px;
-  }
-}
-
 /* 2-Column Grid Layout (70% / 30%) with Column Separator */
 .app-layout {
   display: grid;
@@ -106,6 +100,11 @@ html, body {
   display: none !important;
 }
 
+.mobile-search-only {
+  display: none !important;
+}
+
+/* Desktop vs Mobile Responsiveness */
 @media (max-width: 860px) {
   .app-layout {
     grid-template-columns: 1fr;
@@ -122,8 +121,20 @@ html, body {
   }
 }
 
+@media (max-width: 680px) {
+  .app-container {
+    padding: 16px 14px 110px 14px;
+  }
+  .desktop-search-only {
+    display: none !important;
+  }
+  .mobile-search-only {
+    display: flex !important;
+  }
+}
+
 /* ==========================================================================
-   Header Section & Search Bar in Header
+   Header Section
    ========================================================================== */
 .app-header {
   display: flex;
@@ -160,7 +171,7 @@ html, body {
   font-weight: 400;
 }
 
-/* Integrated Header Search Bar - Exactly 40px Height Matching Buttons */
+/* Header Search Bar (Desktop) */
 .header-search-wrapper {
   flex: 1;
   max-width: 380px;
@@ -177,19 +188,22 @@ html, body {
   box-sizing: border-box;
 }
 
-.header-search-wrapper:focus-within {
+.header-search-wrapper:focus-within,
+.mobile-search-wrapper:focus-within {
   border-color: var(--accent-brand);
   box-shadow: 0 0 0 3px rgba(47, 52, 55, 0.08);
 }
 
-.header-search-wrapper .search-icon {
+.header-search-wrapper .search-icon,
+.mobile-search-wrapper .search-icon {
   position: absolute;
   left: 12px;
   color: var(--text-muted);
   pointer-events: none;
 }
 
-.header-search-wrapper input {
+.header-search-wrapper input,
+.mobile-search-wrapper input {
   width: 100%;
   height: 100%;
   padding: 0 32px 0 34px;
@@ -202,7 +216,8 @@ html, body {
   line-height: 38px;
 }
 
-.header-search-wrapper input::placeholder {
+.header-search-wrapper input::placeholder,
+.mobile-search-wrapper input::placeholder {
   color: var(--text-muted);
 }
 
@@ -240,6 +255,20 @@ html, body {
   display: none;
 }
 
+/* Mobile Search Bar End-to-End on top of list */
+.mobile-search-wrapper {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  position: relative;
+  align-items: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  box-sizing: border-box;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -247,21 +276,7 @@ html, body {
   flex-shrink: 0;
 }
 
-@media (max-width: 680px) {
-  .app-header {
-    flex-wrap: wrap;
-  }
-  .header-search-wrapper {
-    order: 3;
-    max-width: 100%;
-    width: 100%;
-    margin-top: 4px;
-    height: 40px;
-    min-height: 40px;
-  }
-}
-
-/* Buttons - Exactly 40px Height Matching Search Bar */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -312,17 +327,19 @@ html, body {
   width: 100%;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 680px) {
   .btn-icon-mobile span.btn-text {
     display: none;
   }
   .btn-icon-mobile {
     padding: 0 10px;
+    width: 40px;
+    height: 40px;
   }
 }
 
 /* ==========================================================================
-   AI-Style Quick Add Input Box
+   AI-Style Quick Add Input Box (Sticky Bottom Container on Mobile)
    ========================================================================== */
 .quick-add-container {
   width: 100%;
@@ -368,6 +385,25 @@ html, body {
   padding: 0 16px;
 }
 
+@media (max-width: 680px) {
+  .quick-add-container {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 990;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-medium);
+    border-radius: 16px 16px 0 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+  }
+
+  .quick-add-box {
+    box-shadow: none;
+  }
+}
+
 /* ==========================================================================
    Autocomplete Floating Dropdown System
    ========================================================================== */
@@ -386,6 +422,13 @@ html, body {
   display: flex;
   flex-direction: column;
   padding: 4px;
+}
+
+@media (max-width: 680px) {
+  #quick-add-autocomplete {
+    top: auto;
+    bottom: calc(100% + 8px);
+  }
 }
 
 .autocomplete-item {
