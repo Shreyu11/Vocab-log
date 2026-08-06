@@ -69,24 +69,31 @@ html, body {
 
 /* Layout Container */
 .app-container {
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   padding: 24px 20px 80px 20px;
 }
 
-/* 2-Column Grid Layout (70% / 30%) with Column Separator */
+/* 3-Column Desktop Grid Layout (200px TOC / 1fr Main Feed / 280px Activity Sidebar) */
 .app-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: 32px;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 24px;
   align-items: start;
+}
+
+.layout-toc {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 
 .layout-main {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding-right: 32px;
+  padding-right: 20px;
   border-right: 1px solid var(--border-medium);
 }
 
@@ -105,6 +112,15 @@ html, body {
 }
 
 /* Desktop vs Mobile Responsiveness */
+@media (max-width: 1024px) {
+  .app-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .desktop-toc-only {
+    display: none !important;
+  }
+}
+
 @media (max-width: 860px) {
   .app-layout {
     grid-template-columns: 1fr;
@@ -359,6 +375,96 @@ html, body {
     height: 40px;
     min-height: 40px;
   }
+}
+
+/* ==========================================================================
+   Table of Contents (TOC) Sidebar
+   ========================================================================== */
+.toc-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  padding: 14px 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.toc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.toc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toc-date-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toc-date-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.toc-date-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.toc-date-count {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  padding: 1px 5px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.toc-words-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--border-light);
+  margin-left: 6px;
+}
+
+.toc-word-link {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.toc-word-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 /* ==========================================================================
@@ -729,12 +835,12 @@ html, body {
 }
 
 /* ==========================================================================
-   Date Grouped Feed & Borderless Word Cards
+   Date Grouped Feed & Collapsible Word Cards
    ========================================================================== */
 .words-feed {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .date-group {
@@ -746,12 +852,34 @@ html, body {
 .date-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   position: sticky;
   top: 0px;
   background: var(--bg-main);
-  padding: 6px 0;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
   z-index: 10;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--transition-fast);
+}
+
+.date-header:hover {
+  background: var(--bg-hover);
+}
+
+.date-chevron {
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.date-group.is-collapsed .date-chevron {
+  transform: rotate(-90deg);
+}
+
+.date-group.is-collapsed .words-list {
+  display: none !important;
 }
 
 .date-title {

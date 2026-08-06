@@ -47,10 +47,15 @@
   let modalWordTimer = null;
   let pendingDeleteId = null;
 
+  // Track collapsible date section states
+  const collapsedDateKeys = new Set();
+  const userToggledDates = new Set();
+
   // DOM Elements
   const wordsFeedEl = document.getElementById('words-feed');
   const emptyStateEl = document.getElementById('empty-state');
   const emptyStateMsgEl = document.getElementById('empty-state-msg');
+  const tocNavEl = document.getElementById('toc-nav');
   
   // Search Elements (Desktop & Mobile)
   const searchInput = document.getElementById('search-input');
@@ -289,8 +294,10 @@
     } else {
       const newGroup = document.createElement('div');
       newGroup.className = 'date-group';
+      newGroup.dataset.date = todayFormatted;
       newGroup.innerHTML = `
         <div class="date-header">
+          <svg class="date-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           <span class="date-title">${escapeHtml(todayFormatted)}</span>
           <div class="date-divider"></div>
           <span class="date-count-text">Adding word...</span>
@@ -406,6 +413,10 @@
       date: todayIso,
       dateFormatted: todayFormatted
     };
+
+    // Ensure today's date section stays expanded
+    collapsedDateKeys.delete(todayFormatted);
+    userToggledDates.add(todayFormatted);
 
     // 3. Prepend to state, save, and replace skeleton card with real word card
     wordsState.unshift(wordEntry);
@@ -723,6 +734,7 @@
       emptyStateMsgEl.textContent = searchQuery 
         ? `No vocabulary matching "${searchQuery}".` 
         : 'No words added yet. Add your first word using the input box above!';
+      renderTOC(new Map(), []);
       return;
     } else {
       emptyStateEl.classList.add('hidden');
@@ -743,19 +755,52 @@
       return dateB - dateA;
     });
 
-    sortedGroupKeys.forEach(dateKey => {
+    sortedGroupKeys.forEach((dateKey, index) => {
       const items = groupsMap.get(dateKey);
       
       const groupEl = document.createElement('div');
       groupEl.className = 'date-group';
+      groupEl.dataset.date = dateKey;
+
+      // Determine initial collapsed state:
+      // Latest 2 dates (index < 2) expanded by default; index >= 2 collapsed by default unless user toggled
+      let isCollapsed = false;
+      if (userToggledDates.has(dateKey)) {
+        isCollapsed = collapsedDateKeys.has(dateKey);
+      } else {
+        isCollapsed = index >= 2;
+        if (isCollapsed) collapsedDateKeys.add(dateKey);
+      }
+
+      if (isCollapsed) {
+        groupEl.classList.add('is-collapsed');
+      }
+
+      // Chevron SVG icon
+      const chevronSvg = `<svg class="date-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 
       const headerEl = document.createElement('div');
       headerEl.className = 'date-header';
+      headerEl.title = isCollapsed ? 'Click to expand' : 'Click to collapse';
       headerEl.innerHTML = `
+        ${chevronSvg}
         <span class="date-title">${escapeHtml(dateKey)}</span>
         <div class="date-divider"></div>
         <span class="date-count-text">${items.length} ${items.length === 1 ? 'word' : 'words'}</span>
       `;
+
+      headerEl.addEventListener('click', () => {
+        userToggledDates.add(dateKey);
+        groupEl.classList.toggle('is-collapsed');
+        const nowCollapsed = groupEl.classList.contains('is-collapsed');
+        if (nowCollapsed) {
+          collapsedDateKeys.add(dateKey);
+        } else {
+          collapsedDateKeys.delete(dateKey);
+        }
+        headerEl.title = nowCollapsed ? 'Click to expand' : 'Click to collapse';
+      });
+
       groupEl.appendChild(headerEl);
 
       const listEl = document.createElement('div');
@@ -768,6 +813,74 @@
 
       groupEl.appendChild(listEl);
       wordsFeedEl.appendChild(groupEl);
+    });
+
+    renderTOC(groupsMap, sortedGroupKeys);
+  }
+
+  // Render Table of Contents (TOC Sidebar)
+  function renderTOC(groupsMap, sortedGroupKeys) {
+    if (!tocNavEl) return;
+    tocNavEl.innerHTML = '';
+
+    if (sortedGroupKeys.length === 0) {
+      tocNavEl.innerHTML = '<div style="font-size:11.5px; color:var(--text-muted); font-style:italic; padding:4px;">No entries</div>';
+      return;
+    }
+
+    sortedGroupKeys.forEach(dateKey => {
+      const items = groupsMap.get(dateKey);
+      
+      const groupDiv = document.createElement('div');
+      groupDiv.className = 'toc-date-group';
+
+      const dateLink = document.createElement('div');
+      dateLink.className = 'toc-date-link';
+      dateLink.innerHTML = `
+        <span>${escapeHtml(dateKey)}</span>
+        <span class="toc-date-count">${items.length}</span>
+      `;
+
+      dateLink.addEventListener('click', () => {
+        const groupEl = document.querySelector(`.date-group[data-date="${dateKey}"]`);
+        if (groupEl) {
+          userToggledDates.add(dateKey);
+          groupEl.classList.remove('is-collapsed');
+          collapsedDateKeys.delete(dateKey);
+          groupEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      groupDiv.appendChild(dateLink);
+
+      const wordsList = document.createElement('div');
+      wordsList.className = 'toc-words-list';
+
+      items.forEach(w => {
+        const wordLink = document.createElement('div');
+        wordLink.className = 'toc-word-link';
+        wordLink.textContent = w.word;
+        wordLink.title = w.word;
+
+        wordLink.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const groupEl = document.querySelector(`.date-group[data-date="${dateKey}"]`);
+          if (groupEl) {
+            userToggledDates.add(dateKey);
+            groupEl.classList.remove('is-collapsed');
+            collapsedDateKeys.delete(dateKey);
+          }
+          setTimeout(() => {
+            const cardEl = document.querySelector(`article[data-id="${w.id}"]`);
+            if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 50);
+        });
+
+        wordsList.appendChild(wordLink);
+      });
+
+      groupDiv.appendChild(wordsList);
+      tocNavEl.appendChild(groupDiv);
     });
   }
 
