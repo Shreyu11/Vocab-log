@@ -279,7 +279,13 @@
         
         setTimeout(() => {
           const el = document.querySelector(`article[data-id="${existing.id}"]`);
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.remove('highlight-shimmer');
+            void el.offsetWidth;
+            el.classList.add('highlight-shimmer');
+            setTimeout(() => el.classList.remove('highlight-shimmer'), 1800);
+          }
         }, 100);
       };
 
@@ -514,10 +520,16 @@
     saveWords();
     renderApp();
 
-    // Scroll to the newly added word card smoothly
+    // Scroll to the newly added word card smoothly & trigger shimmer pulse
     setTimeout(() => {
       const el = document.querySelector(`article[data-id="${newId}"]`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.remove('highlight-shimmer');
+        void el.offsetWidth;
+        el.classList.add('highlight-shimmer');
+        setTimeout(() => el.classList.remove('highlight-shimmer'), 1800);
+      }
     }, 50);
   }
 
@@ -925,7 +937,7 @@
     renderTOC(groupsMap, sortedGroupKeys);
   }
 
-  // Render Table of Contents (Unboxed Minimalist List Sidebar)
+  // Render Table of Contents (Unboxed Minimalist List Sidebar with Smooth Scroll & Shimmer Highlight)
   function renderTOC(groupsMap, sortedGroupKeys) {
     if (!tocNavEl) return;
     tocNavEl.innerHTML = '';
@@ -968,16 +980,32 @@
 
         wordLink.addEventListener('click', (e) => {
           e.stopPropagation();
+
+          // Highlight active TOC link
+          document.querySelectorAll('.toc-word-link').forEach(el => el.classList.remove('active'));
+          wordLink.classList.add('active');
+
           const groupEl = document.querySelector(`.date-group[data-date="${dateKey}"]`);
           if (groupEl) {
             userToggledDates.add(dateKey);
             groupEl.classList.remove('is-collapsed');
             collapsedDateKeys.delete(dateKey);
           }
-          setTimeout(() => {
-            const cardEl = document.querySelector(`article[data-id="${w.id}"]`);
-            if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 50);
+
+          const cardEl = document.querySelector(`article[data-id="${w.id}"]`);
+          if (cardEl) {
+            // Scroll / snap to card seamlessly
+            cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // Trigger outline shimmer pulse animation
+            cardEl.classList.remove('highlight-shimmer');
+            void cardEl.offsetWidth; // Trigger reflow
+            cardEl.classList.add('highlight-shimmer');
+
+            setTimeout(() => {
+              cardEl.classList.remove('highlight-shimmer');
+            }, 1800);
+          }
         });
 
         wordsList.appendChild(wordLink);

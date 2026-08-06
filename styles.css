@@ -427,9 +427,11 @@ html, body {
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 
-.toc-word-link:hover {
+.toc-word-link:hover,
+.toc-word-link.active {
   background: var(--bg-hover);
   color: var(--text-primary);
+  font-weight: 500;
 }
 
 /* ==========================================================================
@@ -909,10 +911,37 @@ html, body {
 
 .word-card {
   background: var(--bg-card);
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   padding: 16px 18px;
   box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+/* Outline Border Shimmer Pulse Animation for TOC click selection */
+@keyframes outlineShimmerPulse {
+  0% {
+    box-shadow: 0 0 0 0px rgba(47, 52, 55, 0), 0 0 0 0px rgba(47, 52, 55, 0);
+    border-color: transparent;
+  }
+  20% {
+    box-shadow: 0 0 0 2px rgba(47, 52, 55, 0.8), 0 4px 16px rgba(47, 52, 55, 0.16);
+    border-color: var(--accent-brand);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(47, 52, 55, 0.5), 0 6px 20px rgba(47, 52, 55, 0.12);
+    border-color: var(--accent-brand);
+  }
+  100% {
+    box-shadow: var(--shadow-sm);
+    border-color: transparent;
+  }
+}
+
+.word-card.highlight-shimmer {
+  animation: outlineShimmerPulse 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  position: relative;
+  z-index: 5;
 }
 
 .word-card:hover {
