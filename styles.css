@@ -319,6 +319,15 @@ html, body {
   box-shadow: var(--shadow-sm);
 }
 
+.btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+.btn-danger:hover {
+  background-color: #b91c1c;
+  box-shadow: var(--shadow-sm);
+}
+
 .btn-secondary {
   background-color: var(--bg-card);
   color: var(--text-primary);
@@ -801,6 +810,12 @@ html, body {
   gap: 8px 10px;
 }
 
+.word-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .word-title {
   font-family: var(--font-sans);
   font-size: 16px;
@@ -846,6 +861,26 @@ html, body {
 }
 .audio-btn:active {
   transform: scale(0.95);
+}
+
+.btn-delete {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+.btn-delete:hover {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fca5a5;
 }
 
 .word-meaning {

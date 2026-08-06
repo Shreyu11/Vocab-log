@@ -45,6 +45,7 @@
   let flashcardFlipped = false;
   let quickAddTimer = null;
   let modalWordTimer = null;
+  let pendingDeleteId = null;
 
   // DOM Elements
   const wordsFeedEl = document.getElementById('words-feed');
@@ -75,6 +76,11 @@
   const modalDuplicate = document.getElementById('modal-duplicate');
   const duplicateMsg = document.getElementById('duplicate-msg');
   const btnViewDuplicate = document.getElementById('btn-view-duplicate');
+
+  // Delete Modal Elements
+  const modalDelete = document.getElementById('modal-delete');
+  const deleteMsg = document.getElementById('delete-msg');
+  const btnConfirmDelete = document.getElementById('btn-confirm-delete');
 
   // Stats
   const statTotalEl = document.getElementById('stat-total');
@@ -230,6 +236,22 @@
       return true;
     }
     return false;
+  }
+
+  // --- Delete Word Modal Management ---
+  function openDeleteModal(id, wordText) {
+    pendingDeleteId = id;
+    deleteMsg.innerHTML = `Are you sure you want to delete <strong>"${escapeHtml(wordText)}"</strong> from your vocabulary log? This action cannot be undone.`;
+    modalDelete.classList.remove('hidden');
+  }
+
+  function handleConfirmDelete() {
+    if (!pendingDeleteId) return;
+    wordsState = wordsState.filter(w => w.id !== pendingDeleteId);
+    pendingDeleteId = null;
+    saveWords();
+    renderApp();
+    closeModal(modalDelete);
   }
 
   function setSearchVal(val) {
@@ -766,12 +788,20 @@
     // Official Lucide: volume-2
     const volumeSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 
+    // Official Lucide: trash-2
+    const trashSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
+
     card.innerHTML = `
       <div class="word-card-header">
         <div class="word-heading-wrap">
           <h3 class="word-title">${escapeHtml(item.word)}</h3>
           <button class="audio-btn btn-speak" title="Pronounce word" data-word="${escapeHtml(item.word)}">
             ${volumeSvg}
+          </button>
+        </div>
+        <div class="word-actions">
+          <button class="btn-delete btn-trigger-delete" title="Delete word" data-id="${item.id}" data-word="${escapeHtml(item.word)}">
+            ${trashSvg}
           </button>
         </div>
       </div>
@@ -1152,6 +1182,7 @@
           closeModal(modalSync);
           closeModal(modalActivity);
           closeModal(modalDuplicate);
+          closeModal(modalDelete);
         } else if (activeEl === searchInput || activeEl === mobileSearchInput) {
           activeEl.blur();
         }
@@ -1174,7 +1205,8 @@
              !modalFlashcards.classList.contains('hidden') ||
              !modalSync.classList.contains('hidden') ||
              !modalActivity.classList.contains('hidden') ||
-             !modalDuplicate.classList.contains('hidden');
+             !modalDuplicate.classList.contains('hidden') ||
+             !modalDelete.classList.contains('hidden');
     }
 
     // Modal Triggers
@@ -1201,12 +1233,23 @@
     formWord.addEventListener('submit', handleSaveWord);
     btnAutofill.addEventListener('click', () => fetchDictionaryData(inputWord.value));
 
-    // Delegation for Speak button in Feed
+    // Delete Confirmation Listener
+    btnConfirmDelete.addEventListener('click', handleConfirmDelete);
+
+    // Delegation for Speak & Delete buttons in Feed
     wordsFeedEl.addEventListener('click', (e) => {
       const speakBtn = e.target.closest('.btn-speak');
       if (speakBtn) {
         const wordStr = speakBtn.dataset.word;
         if (wordStr) speakWord(wordStr);
+        return;
+      }
+
+      const deleteBtn = e.target.closest('.btn-trigger-delete');
+      if (deleteBtn) {
+        const id = deleteBtn.dataset.id;
+        const wordStr = deleteBtn.dataset.word;
+        if (id && wordStr) openDeleteModal(id, wordStr);
       }
     });
 
