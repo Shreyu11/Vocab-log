@@ -116,6 +116,7 @@
   const modalFlashcards = document.getElementById('modal-flashcards');
   const flashcard = document.getElementById('flashcard');
   const fcWordEl = document.getElementById('fc-word');
+  const fcBackWordEl = document.getElementById('fc-back-word');
   const fcPronEl = document.getElementById('fc-pron');
   const fcAudioBtn = document.getElementById('fc-audio-btn');
   const fcMeaningEl = document.getElementById('fc-meaning');
@@ -1230,6 +1231,7 @@
     }
 
     fcWordEl.textContent = currentWord.word;
+    if (fcBackWordEl) fcBackWordEl.textContent = currentWord.word;
     fcPronEl.textContent = currentWord.pronunciation || '/—/';
     fcAudioBtn.dataset.word = currentWord.word;
     fcMeaningEl.innerHTML = formatMeaningHtml(currentWord.meaning);
@@ -1251,7 +1253,7 @@
     if (fcFlipBtn) {
       const span = fcFlipBtn.querySelector('span');
       if (span) {
-        span.textContent = flashcardFlipped ? 'Show Word' : 'Show Meaning';
+        span.textContent = flashcardFlipped ? 'Hide Meaning' : 'Show Meaning';
       }
     }
   }

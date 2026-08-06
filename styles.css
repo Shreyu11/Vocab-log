@@ -1470,7 +1470,21 @@ html, body {
   background-color: var(--bg-card);
   text-align: left;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: flex-start;
+  padding: 20px 24px;
+}
+
+.fc-back-header {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.fc-back-word-title {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.2px;
 }
 
 .card-hint-top {
@@ -1508,18 +1522,18 @@ html, body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 12px;
 }
 
 .fc-meaning-text {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-primary);
   line-height: 1.5;
 }
 
 .fc-example-quote {
-  background: var(--bg-hover);
+  background: var(--bg-subtle);
   border-left: 3px solid var(--border-dark);
   padding: 10px 14px;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
