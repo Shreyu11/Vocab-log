@@ -625,7 +625,7 @@ html, body {
 .contrib-cell.level-3 { background-color: var(--github-level-3); }
 .contrib-cell.level-4 { background-color: var(--github-level-4); }
 
-/* High z-index Unclipped Tooltip */
+/* High z-index Smart Unclipped Tooltip */
 .contrib-cell[data-tooltip] {
   position: relative;
 }
@@ -641,9 +641,13 @@ html, body {
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 5px;
-  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 6px;
+  white-space: normal;
+  max-width: 140px;
+  width: max-content;
+  text-align: center;
+  line-height: 1.3;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease, transform 0.15s ease;
@@ -658,13 +662,22 @@ html, body {
   transform: translateX(-50%) translateY(-4px);
 }
 
-.contrib-cell:nth-child(n+80)[data-tooltip]::after {
-  left: auto;
-  right: -6px;
+/* Left-most 4 columns (cells 1-28): align left edge so tooltip never overflows left screen */
+.contrib-cell:nth-child(-n+28)[data-tooltip]::after {
+  left: 0;
   transform: translateY(-6px);
 }
+.contrib-cell:nth-child(-n+28)[data-tooltip]:hover::after {
+  transform: translateY(-4px);
+}
 
-.contrib-cell:nth-child(n+80)[data-tooltip]:hover::after {
+/* Right-most 4 columns (cells 85-112): align right edge so tooltip never overflows right screen */
+.contrib-cell:nth-child(n+85)[data-tooltip]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(-6px);
+}
+.contrib-cell:nth-child(n+85)[data-tooltip]:hover::after {
   transform: translateY(-4px);
 }
 
@@ -945,6 +958,19 @@ html, body {
       transform: translateY(0);
     }
   }
+}
+
+/* Activity Bottom Sheet Specific Styling Overrides */
+#modal-activity .modal-header {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+#mobile-activity-body .analytics-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
 }
 
 .modal-header {
