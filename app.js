@@ -82,6 +82,10 @@
   const duplicateMsg = document.getElementById('duplicate-msg');
   const btnViewDuplicate = document.getElementById('btn-view-duplicate');
 
+  // Invalid Word Pop-up Elements
+  const modalInvalid = document.getElementById('modal-invalid');
+  const invalidMsg = document.getElementById('invalid-msg');
+
   // Delete Modal Elements
   const modalDelete = document.getElementById('modal-delete');
   const deleteMsg = document.getElementById('delete-msg');
@@ -272,6 +276,13 @@
     return false;
   }
 
+  // --- Show Invalid Word Modal Alert ---
+  function showInvalidWordModal(wordText) {
+    if (!modalInvalid || !invalidMsg) return;
+    invalidMsg.innerHTML = `The word <strong>"${escapeHtml(wordText)}"</strong> does not appear to be a valid English word. Please check your spelling and try again.`;
+    modalInvalid.classList.remove('hidden');
+  }
+
   // --- Delete Word Modal Management ---
   function openDeleteModal(id, wordText) {
     pendingDeleteId = id;
@@ -358,7 +369,7 @@
     skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // --- Instant AI Auto-Add Word with Primary & Secondary Meanings ---
+  // --- Instant AI Auto-Add Word with Dictionary Validation Check & Primary/Secondary Meanings ---
   async function aiAutoAddWord(wordText) {
     if (!wordText || !wordText.trim()) return;
     const cleanWord = wordText.trim();
@@ -379,16 +390,18 @@
     const todayFormatted = formatDateToRequired(new Date());
     const newId = 'w-' + Date.now();
 
+    let isValidWord = false;
     let fetchedMeaning = '';
     let fetchedPron = '';
     let fetchedExample = '';
 
-    // 2. Fetch Dictionary & Use-case details asynchronously (Primary & Secondary Meanings)
+    // 2. Perform Dictionary API Validation
     try {
       const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
       if (resp.ok) {
         const data = await resp.json();
         if (data && data.length > 0) {
+          isValidWord = true;
           const entry = data[0];
 
           let phonetic = entry.phonetic || '';
@@ -416,9 +429,18 @@
             }
           }
         }
+      } else {
+        // Backup validation check via Datamuse API
+        const datamuseResp = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(formattedWord.toLowerCase())}&max=1`);
+        if (datamuseResp.ok) {
+          const datamuseData = await datamuseResp.json();
+          if (datamuseData && datamuseData.length > 0 && datamuseData[0].word.toLowerCase() === formattedWord.toLowerCase()) {
+            isValidWord = true;
+          }
+        }
       }
     } catch (e) {
-      console.warn('API lookup failed, falling back to smart generation', e);
+      console.warn('Word validation network check failed:', e);
     }
 
     // Ensure smooth processing state (minimum 800ms shimmer pulse)
@@ -426,6 +448,28 @@
     const minDelay = 800;
     if (elapsedTime < minDelay) {
       await new Promise(resolve => setTimeout(resolve, minDelay - elapsedTime));
+    }
+
+    // Validation Failed: Word does NOT exist in English dictionary
+    if (!isValidWord) {
+      // Remove skeleton shimmer card
+      const skCard = document.getElementById(skeletonId);
+      if (skCard) skCard.remove();
+
+      // Clean up empty date group if it has no word cards left
+      const groupEl = document.querySelector(`.date-group[data-date="${todayFormatted}"]`);
+      if (groupEl) {
+        const listEl = groupEl.querySelector('.words-list');
+        if (listEl && listEl.children.length === 0) {
+          groupEl.remove();
+          if (wordsState.length === 0 && emptyStateEl) {
+            emptyStateEl.classList.remove('hidden');
+          }
+        }
+      }
+
+      showInvalidWordModal(formattedWord);
+      return;
     }
 
     if (!fetchedMeaning) {
@@ -1315,7 +1359,7 @@
 
   // --- Event Listeners Initialization ---
   function initEvents() {
-    // Quick Add Form (Instant AI Auto-Add with Skeleton Shimmer Processing State)
+    // Quick Add Form (Instant AI Auto-Add with Validation Check & Skeleton Shimmer Processing State)
     formQuickAdd.addEventListener('submit', (e) => {
       e.preventDefault();
       const val = quickAddInput.value.trim();
@@ -1351,6 +1395,7 @@
           closeModal(modalSync);
           closeModal(modalActivity);
           closeModal(modalDuplicate);
+          closeModal(modalInvalid);
           closeModal(modalDelete);
         } else if (activeEl === searchInput || activeEl === mobileSearchInput) {
           activeEl.blur();
@@ -1375,6 +1420,7 @@
              !modalSync.classList.contains('hidden') ||
              !modalActivity.classList.contains('hidden') ||
              !modalDuplicate.classList.contains('hidden') ||
+             !modalInvalid.classList.contains('hidden') ||
              !modalDelete.classList.contains('hidden');
     }
 

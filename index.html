@@ -80,7 +80,7 @@
           <div id="mobile-search-autocomplete" class="autocomplete-dropdown hidden"></div>
         </div>
 
-        <!-- AI-Style Chat Input Box (Top of list on Desktop, Sticky Bottom Bar on Mobile) -->
+        <!-- AI-Style Chat Input Box (Top of list on Desktop, 2-Line Container on Mobile) -->
         <section class="quick-add-container" id="quick-add-container">
           <form id="form-quick-add" class="quick-add-box" style="position: relative;">
             <input type="text" id="quick-add-input" placeholder="Add the new words you came across today" autocomplete="off">
@@ -242,6 +242,26 @@
         <div style="display: flex; gap: 10px; justify-content: center; width: 100%; margin-top: 6px;">
           <button type="button" class="btn btn-secondary modal-close-btn" style="flex: 1;">Cancel</button>
           <button type="button" id="btn-confirm-delete" class="btn btn-danger" style="flex: 1.2;">Delete Word</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Invalid Word Alert Pop-up -->
+  <div id="modal-invalid" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bottom-sheet-mobile" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3>Word Not Found</h3>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align: center; gap: 16px; padding: 24px 20px;">
+        <div style="display: flex; justify-content: center; color: #d9730d;">
+          <!-- Official Lucide: alert-circle -->
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+        </div>
+        <p id="invalid-msg" style="font-size: 14px; color: var(--text-primary); line-height: 1.5; margin: 0;"></p>
+        <div style="display: flex; gap: 10px; justify-content: center; width: 100%; margin-top: 6px;">
+          <button type="button" class="btn btn-primary modal-close-btn" style="flex: 1;">Try another word</button>
         </div>
       </div>
     </div>
