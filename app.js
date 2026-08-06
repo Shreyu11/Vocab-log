@@ -204,6 +204,96 @@
     quickAddInput.style.height = 'auto';
   }
 
+  // --- Smart Part-of-Speech Aware Fallback Use-Case Generator ---
+  function generateFallbackUseCase(word, meaning) {
+    if (!word) return 'Used to demonstrate clear context in everyday vocabulary.';
+    const w = word.trim();
+    const lower = w.toLowerCase();
+    const cleanMeaning = (meaning || '').toLowerCase();
+
+    // 1. Curated Dictionary Map for popular lexicon words
+    const CURATED_EXAMPLES = {
+      'coroner': 'The coroner concluded that the cause of death was due to natural circumstances.',
+      'elephantine': 'The museum featured an elephantine bronze sculpture that awed every visitor.',
+      'industrious': 'She was industrious enough to finish the complex report a full week before the deadline.',
+      'predicament': 'Losing his passport the night before the international flight left him in quite a predicament.',
+      'mortis': 'The forensic expert noted that rigor mortis had set in shortly after midnight.',
+      'serendipity': 'Finding that rare out-of-print book in a small coastal shop was pure serendipity.',
+      'ephemeral': 'The beauty of the cherry blossoms is notoriously ephemeral, lasting only a few days.',
+      'ubiquitous': 'Smartphones have become ubiquitous companions in modern daily life.',
+      'pragmatic': 'We need a pragmatic approach to solve these budget constraints effectively.',
+      'quintessential': 'Her warm hospitality makes her the quintessential host.',
+      'resilient': 'The local community proved remarkably resilient in recovering from the storm.',
+      'juxtapose': 'The artist chose to juxtapose bright modern colors with classical shadows.',
+      'nostalgia': 'Flipping through the old family photo album filled her with deep nostalgia.',
+      'elucidate': 'The professor was asked to elucidate the intricate theory during the lecture.',
+      'mitigate': 'Proper risk assessment will help mitigate potential losses in the project.',
+      'benevolent': 'The charity was founded by a benevolent donor wishing to support education.'
+    };
+
+    if (CURATED_EXAMPLES[lower]) {
+      return CURATED_EXAMPLES[lower];
+    }
+
+    // 2. Part of Speech Detection Logic
+    let pos = 'noun'; // Default
+
+    // Detect Adjectives
+    if (lower.endsWith('ine') || lower.endsWith('ous') || lower.endsWith('ful') || lower.endsWith('ic') || lower.endsWith('al') || lower.endsWith('ive') || lower.endsWith('able') || lower.endsWith('ible') || cleanMeaning.includes('relating to') || cleanMeaning.includes('characterized by') || cleanMeaning.includes('having the quality')) {
+      pos = 'adjective';
+    }
+    // Detect Verbs
+    else if (lower.endsWith('ate') || lower.endsWith('ify') || lower.endsWith('ize') || lower.endsWith('ise') || cleanMeaning.includes('to make') || cleanMeaning.includes('to cause') || cleanMeaning.includes('to provide') || cleanMeaning.includes('to perform')) {
+      pos = 'verb';
+    }
+    // Detect Adverbs
+    else if (lower.endsWith('ly')) {
+      pos = 'adverb';
+    }
+
+    // Hash word to select diverse scenario templates deterministically
+    let hash = 0;
+    for (let i = 0; i < lower.length; i++) {
+      hash = (hash << 5) - hash + lower.charCodeAt(i);
+      hash |= 0;
+    }
+    const index = Math.abs(hash);
+
+    if (pos === 'adjective') {
+      const adjTemplates = [
+        `The team was praised for their ${lower} approach to solving the problem.`,
+        `Observers were struck by the ${lower} nature of the design.`,
+        `Her ${lower} style left a lasting impression on everyone at the conference.`,
+        `It requires a ${lower} mindset to navigate such complex challenges.`
+      ];
+      return adjTemplates[index % adjTemplates.length];
+    } else if (pos === 'verb') {
+      const verbTemplates = [
+        `The committee gathered to ${lower} the proposed guidelines before approval.`,
+        `Key evidence was brought forward to ${lower} the original findings.`,
+        `Her strategic decision helped to ${lower} the overall workflow.`,
+        `They worked together to ${lower} the project goals ahead of the deadline.`
+      ];
+      return verbTemplates[index % verbTemplates.length];
+    } else if (pos === 'adverb') {
+      const advTemplates = [
+        `The task was ${lower} completed by the experienced research team.`,
+        `She ${lower} handled the delicate situation during the negotiations.`,
+        `The documents were ${lower} reviewed before final submission.`
+      ];
+      return advTemplates[index % advTemplates.length];
+    } else {
+      // Noun templates
+      const nounTemplates = [
+        `Understanding the role of ${lower} played a pivotal part in the investigation.`,
+        `The report highlighted how ${lower} impacts the broader organization.`,
+        `She made a detailed study of ${lower} as part of her academic research.`,
+        `A clear example of ${lower} can be observed in everyday situations.`
+      ];
+      return nounTemplates[index % nounTemplates.length];
+    }
+  }
+
   // --- Storage Management & Data Migration ---
   function loadWords() {
     try {
@@ -211,10 +301,10 @@
       if (stored) {
         wordsState = JSON.parse(stored);
         
-        // Auto-repair any existing words in storage that are missing a USE-CASE sentence
+        // Auto-repair existing words in storage that contain generic fallback sentences
         let repaired = false;
         wordsState.forEach(w => {
-          if (!w.example || w.example.trim() === '') {
+          if (!w.example || w.example.trim() === '' || w.example.includes('provided an excellent opportunity to')) {
             w.example = generateFallbackUseCase(w.word, w.meaning);
             repaired = true;
           }
@@ -536,27 +626,6 @@
         setTimeout(() => el.classList.remove('highlight-shimmer'), 1800);
       }
     }, 50);
-  }
-
-  // Generate robust, context-aware fallback use-case sentence when API provides none
-  function generateFallbackUseCase(word, meaning) {
-    if (!word) return 'Used to demonstrate clear context in everyday vocabulary.';
-    const w = word.trim();
-    const lower = w.toLowerCase();
-
-    if (lower === 'elucidate') {
-      return 'The professor was asked to elucidate the complex theory during the lecture.';
-    }
-
-    const templates = [
-      `The team sought to ${lower} the key findings in their final presentation.`,
-      `Her explanation helped to ${lower} the situation for everyone involved.`,
-      `It was necessary to ${lower} the details before taking the next step.`,
-      `The report provided an excellent opportunity to ${lower} the main concepts.`
-    ];
-
-    const idx = Math.abs(w.length) % templates.length;
-    return templates[idx];
   }
 
   // --- Dictionary Auto-Fill API (Primary & Secondary Meanings) ---
