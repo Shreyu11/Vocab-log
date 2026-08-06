@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Vocabulary Log</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Inter Font Only -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    
+    <!-- Top Header with Search Integrated -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">📖</div>
+        <div class="brand-text">
+          <h1>Vocab Log</h1>
+          <p class="subtitle">Daily lexicon & memory builder</p>
+        </div>
+      </div>
+
+      <!-- Integrated Header Search Bar with Autocomplete Dropdown -->
+      <div class="header-search-wrapper" id="search-wrapper">
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="search-input" placeholder="Search words, meanings, examples... (Press '/')" autocomplete="off">
+        <button id="clear-search" class="clear-search-btn hidden" title="Clear search">&times;</button>
+        <span class="search-kbd-hint">/</span>
+        
+        <!-- Search Autocomplete Dropdown -->
+        <div id="search-autocomplete" class="autocomplete-dropdown hidden"></div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Mobile-Only Activity Button -->
+        <button id="btn-mobile-activity" class="btn btn-secondary btn-icon-mobile activity-mobile-only" title="View Activity">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span class="btn-text">Activity</span>
+        </button>
+        <button id="btn-flashcards" class="btn btn-secondary btn-icon-mobile" title="Practice Flashcards">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9z"/><path d="M6 5h12a2 2 0 0 1 2 2v10"/><path d="M10 1h12a2 2 0 0 1 2 2v10"/></svg>
+          <span class="btn-text">Flashcards</span>
+        </button>
+        <button id="btn-export-import" class="btn btn-secondary btn-icon-mobile" title="Sync / Backup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="btn-text">Sync</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2-Column Layout (70% / 30% with Separator) -->
+    <div class="app-layout">
+      
+      <!-- Column 1 (70%): Input box & Word Listing -->
+      <div class="layout-main">
+        
+        <!-- AI-Style Chat Input Box with Plus Icon on Left -->
+        <section class="quick-add-container">
+          <form id="form-quick-add" class="quick-add-box" style="position: relative;">
+            <input type="text" id="quick-add-input" placeholder="Add the new words you came across today" autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-quick-add">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Add word</span>
+            </button>
+            
+            <!-- Quick Add Autocomplete Suggestions Dropdown -->
+            <div id="quick-add-autocomplete" class="autocomplete-dropdown hidden"></div>
+          </form>
+        </section>
+
+        <!-- Date-Grouped Words Feed -->
+        <main class="words-feed" id="words-feed">
+          <!-- Dynamically populated word date groups -->
+        </main>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-icon">🔍</div>
+          <h3>No words found</h3>
+          <p id="empty-state-msg">Try searching for something else or add a new word above.</p>
+        </div>
+
+      </div>
+
+      <!-- Column 2 (30%): GitHub Contribution Style Activity Sidebar (Desktop) -->
+      <aside class="layout-sidebar">
+        <section class="analytics-card" id="analytics-card">
+          <div class="analytics-header">
+            <div class="analytics-title">
+              <h2>Activity</h2>
+            </div>
+          </div>
+
+          <div class="stats-pills">
+            <div class="stat-pill">
+              <span class="stat-value" id="stat-total">0</span>
+              <span class="stat-label">Total Words</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-value" id="stat-this-week">0</span>
+              <span class="stat-label">This Week</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-value" id="stat-streak">0</span>
+              <span class="stat-label">Day Streak</span>
+            </div>
+          </div>
+          
+          <!-- GitHub Contribution Matrix Grid Visualizer -->
+          <div class="github-matrix-container">
+            <div class="matrix-months" id="matrix-months">
+              <!-- Month labels -->
+            </div>
+            <div class="matrix-body">
+              <div class="matrix-days-labels">
+                <span>Mon</span>
+                <span>Wed</span>
+                <span>Fri</span>
+              </div>
+              <div class="matrix-grid" id="matrix-grid">
+                <!-- Heatmap squares -->
+              </div>
+            </div>
+            <div class="matrix-legend">
+              <span class="legend-text">Less</span>
+              <div class="legend-cells">
+                <span class="contrib-cell level-0"></span>
+                <span class="contrib-cell level-1"></span>
+                <span class="contrib-cell level-2"></span>
+                <span class="contrib-cell level-3"></span>
+                <span class="contrib-cell level-4"></span>
+              </div>
+              <span class="legend-text">More</span>
+            </div>
+          </div>
+
+        </section>
+      </aside>
+
+    </div>
+
+  </div>
+
+  <!-- Modal: Add / Edit Word -->
+  <div id="modal-word" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bottom-sheet-mobile">
+      <div class="modal-header">
+        <h3 id="modal-word-title">Add New Word</h3>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+      <form id="form-word" class="modal-body">
+        <input type="hidden" id="word-id">
+        
+        <div class="form-group" style="position: relative;">
+          <label for="input-word">Word <span class="required">*</span></label>
+          <div class="input-with-action">
+            <input type="text" id="input-word" placeholder="e.g. Serendipity" required autocomplete="off">
+            <button type="button" id="btn-autofill" class="btn btn-secondary btn-sm" title="Lookup dictionary & auto-fill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+              <span>Auto-Fill</span>
+            </button>
+          </div>
+          <span class="field-hint" id="autofill-hint">Click Auto-Fill to fetch pronunciation, definition & example</span>
+          
+          <!-- Modal Word Input Autocomplete -->
+          <div id="modal-word-autocomplete" class="autocomplete-dropdown hidden"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="input-pronunciation">Pronunciation / IPA</label>
+            <input type="text" id="input-pronunciation" placeholder="e.g. /ˌsɛr.ənˈdɪp.ə.ti/">
+          </div>
+          <div class="form-group flex-1">
+            <label for="input-date">Date Added <span class="required">*</span></label>
+            <input type="date" id="input-date" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="input-meaning">Meaning <span class="required">*</span></label>
+          <textarea id="input-meaning" rows="3" placeholder="e.g. The occurrence of events by chance in a happy or beneficial way." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="input-example">Use-Case / Example Sentence</label>
+          <textarea id="input-example" rows="3" placeholder='e.g. "Finding this rare book in a tiny shop was pure serendipity."'></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-word">Save Word</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Word Already Exists Pop-up -->
+  <div id="modal-duplicate" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bottom-sheet-mobile" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3>Word Already Exists</h3>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align: center; gap: 16px; padding: 24px 20px;">
+        <div style="font-size: 32px; line-height: 1;">📌</div>
+        <p id="duplicate-msg" style="font-size: 14px; color: var(--text-primary); line-height: 1.5; margin: 0;"></p>
+        <div style="display: flex; gap: 10px; justify-content: center; width: 100%; margin-top: 6px;">
+          <button type="button" class="btn btn-secondary modal-close-btn" style="flex: 1;">Close</button>
+          <button type="button" id="btn-view-duplicate" class="btn btn-primary" style="flex: 1.2;">View word</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Mobile Activity Sheet -->
+  <div id="modal-activity" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bottom-sheet-mobile">
+      <div class="modal-header">
+        <h3>Activity</h3>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" id="mobile-activity-body">
+        <!-- Cloned or dynamically populated activity card for mobile -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Flashcard Review Mode -->
+  <div id="modal-flashcards" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-flashcard-card bottom-sheet-mobile">
+      <div class="modal-header">
+        <div class="flashcard-meta">
+          <h3>Flashcard Practice</h3>
+          <span class="badge" id="flashcard-counter">1 of 1</span>
+        </div>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body flashcard-body">
+        <div class="flashcard-scene">
+          <div class="flashcard" id="flashcard">
+            
+            <!-- Front Face -->
+            <div class="flashcard-face flashcard-front">
+              <span class="card-hint-top">TAP CARD TO FLIP</span>
+              <div class="flashcard-word-wrap">
+                <h2 id="fc-word">Word</h2>
+                <div class="fc-pron-wrap">
+                  <span id="fc-pron" class="phonetic-badge">/pronunciation/</span>
+                  <button id="fc-audio-btn" class="audio-btn" title="Listen pronunciation">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  </button>
+                </div>
+              </div>
+              <span class="card-hint-bottom">reveal meaning & example</span>
+            </div>
+
+            <!-- Back Face -->
+            <div class="flashcard-face flashcard-back">
+              <span class="card-hint-top">MEANING & USE-CASE</span>
+              <div class="fc-content">
+                <p id="fc-meaning" class="fc-meaning-text">Meaning content...</p>
+                <div id="fc-example-box" class="fc-example-quote">
+                  <span class="quote-label">Example:</span>
+                  <p id="fc-example">"Example sentence..."</p>
+                </div>
+              </div>
+              <span class="card-hint-bottom">tap to flip back</span>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Touch / Keyboard Controls -->
+        <div class="flashcard-controls">
+          <button id="fc-prev-btn" class="btn btn-secondary btn-icon-mobile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Previous</span>
+          </button>
+          <button id="fc-flip-btn" class="btn btn-secondary">
+            <span>Flip Card</span>
+          </button>
+          <button id="fc-next-btn" class="btn btn-primary btn-icon-mobile">
+            <span>Next</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sync / Export / Import -->
+  <div id="modal-sync" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bottom-sheet-mobile">
+      <div class="modal-header">
+        <h3>Sync & Markdown Backup</h3>
+        <button class="btn-close modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="sync-desc">Your words are stored locally in your browser. You can export your vocabulary as Markdown (compatible with <code>vocab-log.md</code>) or JSON, or import existing Markdown content.</p>
+        
+        <div class="sync-actions-grid">
+          <button id="btn-export-md" class="btn btn-secondary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+            <span>Export as Markdown</span>
+          </button>
+          <button id="btn-export-json" class="btn btn-secondary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export Backup (JSON)</span>
+          </button>
+        </div>
+
+        <hr class="divider">
+
+        <div class="form-group">
+          <label for="import-text">Import Markdown Content</label>
+          <textarea id="import-text" rows="5" placeholder="Paste your markdown (e.g. ## 04 Aug 2026 \n **Word** \n Meaning: ... \n Example: ...)"></textarea>
+        </div>
+        <button id="btn-import-md" class="btn btn-primary w-full">Import Markdown Words</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

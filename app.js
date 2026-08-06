@@ -1,0 +1,1092 @@
+/* ==========================================================================
+   VOCABULARY LOG - Core Application Logic
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  // --- Seed Data matching vocab-log.md ---
+  const INITIAL_WORDS = [
+    {
+      id: 'w-1',
+      word: 'Industrious',
+      pronunciation: '/ɪnˈdʌs.tri.əs/',
+      meaning: 'diligent and hard-working.',
+      example: 'She was industrious enough to finish the report a full week before the deadline.',
+      date: '2026-08-02', // 02 Aug 2026
+      dateFormatted: '02 Aug 2026'
+    },
+    {
+      id: 'w-2',
+      word: 'Predicament',
+      pronunciation: '/prɪˈdɪk.ə.mənt/',
+      meaning: 'a difficult, unpleasant, or embarrassing situation.',
+      example: 'Losing his passport the night before the flight left him in quite a predicament.',
+      date: '2026-08-02', // 02 Aug 2026
+      dateFormatted: '02 Aug 2026'
+    },
+    {
+      id: 'w-3',
+      word: 'Mortis',
+      pronunciation: '/ˈmɔː.tɪs/',
+      meaning: 'Latin for "of death" — most familiar in English via compounds like "rigor mortis" (the stiffening of a body after death) and "post-mortem" (after death). Not typically used as a standalone English word.',
+      example: 'The coroner noted that rigor mortis had already set in by the time the body was found.',
+      date: '2026-08-06', // 06 Aug 2026
+      dateFormatted: '06 Aug 2026'
+    }
+  ];
+
+  const STORAGE_KEY = 'vocab_log_words_v1';
+
+  // State
+  let wordsState = [];
+  let searchQuery = '';
+  let flashcardIndex = 0;
+  let flashcardFlipped = false;
+  let quickAddTimer = null;
+  let modalWordTimer = null;
+
+  // DOM Elements
+  const wordsFeedEl = document.getElementById('words-feed');
+  const emptyStateEl = document.getElementById('empty-state');
+  const emptyStateMsgEl = document.getElementById('empty-state-msg');
+  const searchInput = document.getElementById('search-input');
+  const clearSearchBtn = document.getElementById('clear-search');
+  const matrixGridEl = document.getElementById('matrix-grid');
+  const matrixMonthsEl = document.getElementById('matrix-months');
+
+  // Quick Add
+  const formQuickAdd = document.getElementById('form-quick-add');
+  const quickAddInput = document.getElementById('quick-add-input');
+
+  // Autocomplete Dropdowns
+  const searchDropdown = document.getElementById('search-autocomplete');
+  const quickAddDropdown = document.getElementById('quick-add-autocomplete');
+  const modalWordDropdown = document.getElementById('modal-word-autocomplete');
+
+  // Duplicate Pop-up Elements
+  const modalDuplicate = document.getElementById('modal-duplicate');
+  const duplicateMsg = document.getElementById('duplicate-msg');
+  const btnViewDuplicate = document.getElementById('btn-view-duplicate');
+
+  // Stats
+  const statTotalEl = document.getElementById('stat-total');
+  const statThisWeekEl = document.getElementById('stat-this-week');
+  const statStreakEl = document.getElementById('stat-streak');
+
+  // Modals
+  const modalWord = document.getElementById('modal-word');
+  const modalWordTitle = document.getElementById('modal-word-title');
+  const formWord = document.getElementById('form-word');
+  const wordIdInput = document.getElementById('word-id');
+  const inputWord = document.getElementById('input-word');
+  const inputPronunciation = document.getElementById('input-pronunciation');
+  const inputDate = document.getElementById('input-date');
+  const inputMeaning = document.getElementById('input-meaning');
+  const inputExample = document.getElementById('input-example');
+  const btnAutofill = document.getElementById('btn-autofill');
+  const autofillHint = document.getElementById('autofill-hint');
+
+  const modalActivity = document.getElementById('modal-activity');
+  const mobileActivityBody = document.getElementById('mobile-activity-body');
+  const btnMobileActivity = document.getElementById('btn-mobile-activity');
+
+  const modalFlashcards = document.getElementById('modal-flashcards');
+  const flashcard = document.getElementById('flashcard');
+  const fcWordEl = document.getElementById('fc-word');
+  const fcPronEl = document.getElementById('fc-pron');
+  const fcAudioBtn = document.getElementById('fc-audio-btn');
+  const fcMeaningEl = document.getElementById('fc-meaning');
+  const fcExampleEl = document.getElementById('fc-example');
+  const fcCounterEl = document.getElementById('flashcard-counter');
+  const fcPrevBtn = document.getElementById('fc-prev-btn');
+  const fcFlipBtn = document.getElementById('fc-flip-btn');
+  const fcNextBtn = document.getElementById('fc-next-btn');
+
+  const modalSync = document.getElementById('modal-sync');
+  const importText = document.getElementById('import-text');
+
+  // --- Date Helpers ---
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function formatDateToRequired(dateObj) {
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    const m = MONTHS[dateObj.getMonth()];
+    const y = dateObj.getFullYear();
+    return `${d} ${m} ${y}`;
+  }
+
+  function formatDateNoZero(dateObj) {
+    const d = dateObj.getDate();
+    const m = MONTHS[dateObj.getMonth()];
+    const y = dateObj.getFullYear();
+    return `${d} ${m} ${y}`;
+  }
+
+  function parseFormattedDate(dateStr) {
+    if (!dateStr) return new Date();
+    const parts = dateStr.trim().split(' ');
+    if (parts.length === 3) {
+      const day = parseInt(parts[0], 10);
+      const monthIdx = MONTHS.indexOf(parts[1]);
+      const year = parseInt(parts[2], 10);
+      if (!isNaN(day) && monthIdx !== -1 && !isNaN(year)) {
+        return new Date(year, monthIdx, day);
+      }
+    }
+    const parsed = new Date(dateStr);
+    return isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
+  function getTodayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function isoToFormatted(isoStr) {
+    if (!isoStr) return formatDateToRequired(new Date());
+    const [y, m, d] = isoStr.split('-').map(Number);
+    if (y && m && d) {
+      const dateObj = new Date(y, m - 1, d);
+      return formatDateToRequired(dateObj);
+    }
+    return formatDateToRequired(new Date());
+  }
+
+  function formattedToIso(formattedStr) {
+    const dObj = parseFormattedDate(formattedStr);
+    const y = dObj.getFullYear();
+    const m = String(dObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  // --- Storage Management ---
+  function loadWords() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        wordsState = JSON.parse(stored);
+      } else {
+        wordsState = [...INITIAL_WORDS];
+        saveWords();
+      }
+    } catch (e) {
+      console.error('Failed to load words from localStorage:', e);
+      wordsState = [...INITIAL_WORDS];
+    }
+  }
+
+  function saveWords() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(wordsState));
+    } catch (e) {
+      console.error('Failed to save words:', e);
+    }
+  }
+
+  // --- Check Duplicate Word Popup ---
+  function checkDuplicateAndShowPopup(wordVal) {
+    if (!wordVal) return false;
+    const clean = wordVal.trim().toLowerCase();
+    const existing = wordsState.find(w => w.word.toLowerCase() === clean);
+
+    if (existing) {
+      duplicateMsg.innerHTML = `This word already exists. Added by you on <strong>${escapeHtml(existing.dateFormatted)}</strong>.`;
+      
+      btnViewDuplicate.onclick = () => {
+        closeModal(modalDuplicate);
+        closeModal(modalWord);
+        searchInput.value = existing.word;
+        searchQuery = existing.word.toLowerCase();
+        clearSearchBtn.classList.remove('hidden');
+        renderWordsFeed();
+        
+        setTimeout(() => {
+          const el = document.querySelector(`article[data-id="${existing.id}"]`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+      };
+
+      modalDuplicate.classList.remove('hidden');
+      return true;
+    }
+    return false;
+  }
+
+  // --- Speech Synthesis Pronunciation ---
+  function speakWord(wordText) {
+    if (!('speechSynthesis' in window)) {
+      alert('Text-to-speech audio is not supported in this browser.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(wordText);
+    utterance.rate = 0.85;
+    utterance.lang = 'en-US';
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // --- Dictionary Auto-Fill API ---
+  async function fetchDictionaryData(wordText) {
+    if (!wordText || !wordText.trim()) {
+      autofillHint.textContent = 'Please enter a word first!';
+      autofillHint.style.color = '#dc2626';
+      return;
+    }
+    btnAutofill.disabled = true;
+    autofillHint.textContent = 'Searching dictionary...';
+    autofillHint.style.color = 'var(--text-muted)';
+
+    try {
+      const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(wordText.trim())}`);
+      if (!resp.ok) {
+        throw new Error('Word not found in free dictionary');
+      }
+      const data = await resp.json();
+      if (data && data.length > 0) {
+        const entry = data[0];
+        
+        let phonetic = entry.phonetic || '';
+        if (!phonetic && entry.phonetics && entry.phonetics.length > 0) {
+          phonetic = entry.phonetics.find(p => p.text)?.text || '';
+        }
+        if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
+
+        let meaningText = '';
+        let exampleText = '';
+
+        if (entry.meanings && entry.meanings.length > 0) {
+          for (const m of entry.meanings) {
+            if (m.definitions && m.definitions.length > 0) {
+              const defObj = m.definitions[0];
+              meaningText = defObj.definition || '';
+              exampleText = defObj.example || '';
+              if (meaningText) break;
+            }
+          }
+        }
+
+        if (phonetic && !inputPronunciation.value) inputPronunciation.value = phonetic;
+        if (meaningText && !inputMeaning.value) inputMeaning.value = meaningText;
+        if (exampleText && !inputExample.value) inputExample.value = exampleText;
+
+        autofillHint.textContent = 'Successfully filled details from dictionary!';
+        autofillHint.style.color = '#16a34a';
+      }
+    } catch (err) {
+      autofillHint.textContent = 'Could not find automatic details. You can enter them manually.';
+      autofillHint.style.color = '#d9730d';
+    } finally {
+      btnAutofill.disabled = false;
+    }
+  }
+
+  // --- Real-time Datamuse API Word Completion Suggestions ---
+  async function fetchWordSuggestions(prefix) {
+    if (!prefix || prefix.trim().length < 2) return [];
+    try {
+      const resp = await fetch(`https://api.datamuse.com/sug?s=${encodeURIComponent(prefix.trim())}`);
+      if (!resp.ok) return [];
+      const suggestions = await resp.json();
+      return suggestions.slice(0, 5).map(item => item.word);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // --- Keyboard Up/Down/Enter Navigation Helper ---
+  function attachDropdownKeyboardNav(inputEl, dropdownEl) {
+    let currentActiveIdx = -1;
+
+    function updateActiveItem(items) {
+      items.forEach((item, idx) => {
+        if (idx === currentActiveIdx) {
+          item.classList.add('active');
+          item.scrollIntoView({ block: 'nearest' });
+        } else {
+          item.classList.remove('active');
+        }
+      });
+    }
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (dropdownEl.classList.contains('hidden')) return;
+      const items = Array.from(dropdownEl.querySelectorAll('.autocomplete-item'));
+      if (items.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        currentActiveIdx = (currentActiveIdx + 1) % items.length;
+        updateActiveItem(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        currentActiveIdx = (currentActiveIdx - 1 + items.length) % items.length;
+        updateActiveItem(items);
+      } else if (e.key === 'Enter') {
+        if (currentActiveIdx >= 0 && items[currentActiveIdx]) {
+          e.preventDefault();
+          e.stopPropagation();
+          items[currentActiveIdx].click();
+          currentActiveIdx = -1;
+        }
+      } else if (e.key === 'Escape') {
+        dropdownEl.classList.add('hidden');
+        currentActiveIdx = -1;
+      }
+    });
+
+    const observer = new MutationObserver(() => {
+      currentActiveIdx = -1;
+    });
+    observer.observe(dropdownEl, { childList: true });
+  }
+
+  // --- Autocomplete System ---
+  function initAutocomplete() {
+    // 1. Search Autocomplete (Searches existing logged words)
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+      const matches = wordsState.filter(w => 
+        w.word.toLowerCase().includes(q) || (w.meaning && w.meaning.toLowerCase().includes(q))
+      ).slice(0, 5);
+
+      if (matches.length === 0) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+
+      searchDropdown.innerHTML = '';
+      matches.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        div.innerHTML = `
+          <span class="autocomplete-word">${escapeHtml(item.word)}</span>
+          <span class="autocomplete-sub">${escapeHtml(item.meaning || '')}</span>
+        `;
+        div.addEventListener('click', () => {
+          searchInput.value = item.word;
+          searchQuery = item.word.toLowerCase();
+          clearSearchBtn.classList.remove('hidden');
+          searchDropdown.classList.add('hidden');
+          renderWordsFeed();
+        });
+        searchDropdown.appendChild(div);
+      });
+      searchDropdown.classList.remove('hidden');
+    });
+
+    // 2. Quick Add Box Autocomplete (Dictionary Word Completion API)
+    quickAddInput.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      clearTimeout(quickAddTimer);
+
+      if (val.length < 2) {
+        quickAddDropdown.classList.add('hidden');
+        return;
+      }
+
+      quickAddTimer = setTimeout(async () => {
+        const suggestions = await fetchWordSuggestions(val);
+        if (suggestions.length === 0) {
+          quickAddDropdown.classList.add('hidden');
+          return;
+        }
+
+        quickAddDropdown.innerHTML = '';
+        suggestions.forEach(suggestedWord => {
+          const div = document.createElement('div');
+          div.className = 'autocomplete-item';
+          div.innerHTML = `
+            <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
+            <span class="autocomplete-sub">Suggest word</span>
+          `;
+          div.addEventListener('click', () => {
+            quickAddInput.value = suggestedWord;
+            quickAddDropdown.classList.add('hidden');
+            if (!checkDuplicateAndShowPopup(suggestedWord)) {
+              openAddModalWithWord(suggestedWord);
+            }
+          });
+          quickAddDropdown.appendChild(div);
+        });
+        quickAddDropdown.classList.remove('hidden');
+      }, 150);
+    });
+
+    // 3. Modal Word Autocomplete (Dictionary Word Completion API)
+    inputWord.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      clearTimeout(modalWordTimer);
+
+      if (val.length < 2) {
+        modalWordDropdown.classList.add('hidden');
+        return;
+      }
+
+      modalWordTimer = setTimeout(async () => {
+        const suggestions = await fetchWordSuggestions(val);
+        if (suggestions.length === 0) {
+          modalWordDropdown.classList.add('hidden');
+          return;
+        }
+
+        modalWordDropdown.innerHTML = '';
+        suggestions.forEach(suggestedWord => {
+          const div = document.createElement('div');
+          div.className = 'autocomplete-item';
+          div.innerHTML = `
+            <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
+            <span class="autocomplete-sub">Suggest word</span>
+          `;
+          div.addEventListener('click', () => {
+            inputWord.value = suggestedWord;
+            modalWordDropdown.classList.add('hidden');
+            if (!checkDuplicateAndShowPopup(suggestedWord)) {
+              fetchDictionaryData(suggestedWord);
+            }
+          });
+          modalWordDropdown.appendChild(div);
+        });
+        modalWordDropdown.classList.remove('hidden');
+      }, 150);
+    });
+
+    // Attach Keyboard Navigation to all dropdowns
+    attachDropdownKeyboardNav(searchInput, searchDropdown);
+    attachDropdownKeyboardNav(quickAddInput, quickAddDropdown);
+    attachDropdownKeyboardNav(inputWord, modalWordDropdown);
+
+    // Close autocomplete on click outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#search-wrapper')) searchDropdown.classList.add('hidden');
+      if (!e.target.closest('#form-quick-add')) quickAddDropdown.classList.add('hidden');
+      if (!e.target.closest('#modal-word')) modalWordDropdown.classList.add('hidden');
+    });
+  }
+
+  // --- Rendering & UI Updates ---
+  function renderApp() {
+    renderWordsFeed();
+    renderAnalytics();
+  }
+
+  function getFilteredWords() {
+    if (!searchQuery) return wordsState;
+    const q = searchQuery.toLowerCase();
+    return wordsState.filter(w => 
+      w.word.toLowerCase().includes(q) ||
+      (w.meaning && w.meaning.toLowerCase().includes(q)) ||
+      (w.example && w.example.toLowerCase().includes(q)) ||
+      (w.dateFormatted && w.dateFormatted.toLowerCase().includes(q))
+    );
+  }
+
+  function renderWordsFeed() {
+    const filtered = getFilteredWords();
+    wordsFeedEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      emptyStateEl.classList.remove('hidden');
+      emptyStateMsgEl.textContent = searchQuery 
+        ? `No vocabulary matching "${searchQuery}".` 
+        : 'No words added yet. Add your first word using the input box above!';
+      return;
+    } else {
+      emptyStateEl.classList.add('hidden');
+    }
+
+    const groupsMap = new Map();
+    filtered.forEach(w => {
+      const dateKey = w.dateFormatted || formatDateToRequired(new Date());
+      if (!groupsMap.has(dateKey)) {
+        groupsMap.set(dateKey, []);
+      }
+      groupsMap.get(dateKey).push(w);
+    });
+
+    const sortedGroupKeys = Array.from(groupsMap.keys()).sort((a, b) => {
+      const dateA = parseFormattedDate(a);
+      const dateB = parseFormattedDate(b);
+      return dateB - dateA;
+    });
+
+    sortedGroupKeys.forEach(dateKey => {
+      const items = groupsMap.get(dateKey);
+      
+      const groupEl = document.createElement('div');
+      groupEl.className = 'date-group';
+
+      const headerEl = document.createElement('div');
+      headerEl.className = 'date-header';
+      headerEl.innerHTML = `
+        <span class="date-title">${escapeHtml(dateKey)}</span>
+        <div class="date-divider"></div>
+        <span class="date-count-text">${items.length} ${items.length === 1 ? 'word' : 'words'}</span>
+      `;
+      groupEl.appendChild(headerEl);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'words-list';
+
+      items.forEach(item => {
+        const cardEl = createWordCard(item);
+        listEl.appendChild(cardEl);
+      });
+
+      groupEl.appendChild(listEl);
+      wordsFeedEl.appendChild(groupEl);
+    });
+  }
+
+  // Create Word Card
+  function createWordCard(item) {
+    const card = document.createElement('article');
+    card.className = 'word-card';
+    card.dataset.id = item.id;
+
+    const exampleHtml = item.example 
+      ? `<div class="word-example-box">
+          <span class="example-prefix">USE-CASE:</span>
+          "${escapeHtml(item.example)}"
+         </div>`
+      : '';
+
+    const volumeSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+
+    card.innerHTML = `
+      <div class="word-card-header">
+        <div class="word-heading-wrap">
+          <h3 class="word-title">${escapeHtml(item.word)}</h3>
+          <button class="audio-btn btn-speak" title="Pronounce word" data-word="${escapeHtml(item.word)}">
+            ${volumeSvg}
+          </button>
+        </div>
+      </div>
+      <p class="word-meaning">${escapeHtml(item.meaning)}</p>
+      ${exampleHtml}
+    `;
+
+    return card;
+  }
+
+  // --- Analytics & GitHub Contribution Matrix Math ---
+  function renderAnalytics() {
+    statTotalEl.textContent = wordsState.length;
+
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const thisWeekWords = wordsState.filter(w => {
+      const d = parseFormattedDate(w.dateFormatted);
+      return d >= sevenDaysAgo;
+    });
+    statThisWeekEl.textContent = thisWeekWords.length;
+
+    const uniqueDates = Array.from(new Set(wordsState.map(w => {
+      const d = parseFormattedDate(w.dateFormatted);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }))).sort().reverse();
+
+    let streak = 0;
+    let checkDate = new Date();
+    checkDate.setHours(0,0,0,0);
+
+    for (let i = 0; i < 30; i++) {
+      const dateStr = `${checkDate.getFullYear()}-${String(checkDate.getMonth()+1).padStart(2,'0')}-${String(checkDate.getDate()).padStart(2,'0')}`;
+      if (uniqueDates.includes(dateStr)) {
+        streak++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else {
+        if (i === 0) {
+          checkDate.setDate(checkDate.getDate() - 1);
+          continue;
+        }
+        break;
+      }
+    }
+    statStreakEl.textContent = streak;
+
+    renderGitHubMatrix();
+  }
+
+  function renderGitHubMatrix() {
+    if (!matrixGridEl || !matrixMonthsEl) return;
+    matrixGridEl.innerHTML = '';
+    matrixMonthsEl.innerHTML = '';
+
+    const WEEKS_COUNT = 16;
+    const now = new Date();
+    
+    const countByDate = {};
+    wordsState.forEach(w => {
+      const iso = formattedToIso(w.dateFormatted);
+      countByDate[iso] = (countByDate[iso] || 0) + 1;
+    });
+
+    const totalDays = WEEKS_COUNT * 7;
+    const startDate = new Date(now.getTime() - (totalDays - 1) * 24 * 60 * 60 * 1000);
+    startDate.setHours(0, 0, 0, 0);
+
+    let lastMonth = -1;
+    const weekMonthMap = {};
+
+    const tempDate = new Date(startDate);
+    for (let col = 0; col < WEEKS_COUNT; col++) {
+      const m = tempDate.getMonth();
+      if (m !== lastMonth) {
+        weekMonthMap[col] = MONTHS[m];
+        lastMonth = m;
+      }
+      
+      for (let row = 0; row < 7; row++) {
+        const isoStr = `${tempDate.getFullYear()}-${String(tempDate.getMonth()+1).padStart(2,'0')}-${String(tempDate.getDate()).padStart(2,'0')}`;
+        const count = countByDate[isoStr] || 0;
+
+        let level = 0;
+        if (count === 1) level = 1;
+        else if (count === 2) level = 2;
+        else if (count === 3) level = 3;
+        else if (count >= 4) level = 4;
+
+        const dateNoZeroStr = formatDateNoZero(tempDate);
+        const countLabel = count === 0 ? 'No words' : `${count} ${count === 1 ? 'word' : 'words'}`;
+        const tooltipText = `${countLabel} on ${dateNoZeroStr}`;
+
+        const cell = document.createElement('div');
+        cell.className = `contrib-cell level-${level}`;
+        cell.dataset.tooltip = tooltipText;
+
+        cell.addEventListener('click', () => {
+          searchInput.value = dateNoZeroStr;
+          searchQuery = dateNoZeroStr.toLowerCase();
+          clearSearchBtn.classList.remove('hidden');
+          renderWordsFeed();
+        });
+
+        matrixGridEl.appendChild(cell);
+        tempDate.setDate(tempDate.getDate() + 1);
+      }
+    }
+
+    for (let col = 0; col < WEEKS_COUNT; col++) {
+      if (weekMonthMap[col]) {
+        const span = document.createElement('span');
+        span.textContent = weekMonthMap[col];
+        span.style.gridColumnStart = col + 1;
+        matrixMonthsEl.appendChild(span);
+      }
+    }
+  }
+
+  // --- Mobile Activity Modal Sheet ---
+  function openMobileActivity() {
+    const cardContent = document.getElementById('analytics-card').cloneNode(true);
+    mobileActivityBody.innerHTML = '';
+    mobileActivityBody.appendChild(cardContent);
+    modalActivity.classList.remove('hidden');
+  }
+
+  // --- Flashcard Review System ---
+  function openFlashcards() {
+    const list = getFilteredWords();
+    if (list.length === 0) {
+      alert('No words available for flashcards review. Add some words first!');
+      return;
+    }
+    flashcardIndex = 0;
+    flashcardFlipped = false;
+    modalFlashcards.classList.remove('hidden');
+    updateFlashcardUI();
+  }
+
+  function updateFlashcardUI() {
+    const list = getFilteredWords();
+    if (list.length === 0) return;
+
+    if (flashcardIndex < 0) flashcardIndex = list.length - 1;
+    if (flashcardIndex >= list.length) flashcardIndex = 0;
+
+    const currentWord = list[flashcardIndex];
+    
+    flashcardFlipped = false;
+    flashcard.classList.remove('is-flipped');
+
+    fcWordEl.textContent = currentWord.word;
+    fcPronEl.textContent = currentWord.pronunciation || '/—/';
+    fcAudioBtn.dataset.word = currentWord.word;
+    fcMeaningEl.textContent = currentWord.meaning;
+
+    if (currentWord.example) {
+      fcExampleEl.textContent = `"${currentWord.example}"`;
+      document.getElementById('fc-example-box').style.display = 'block';
+    } else {
+      document.getElementById('fc-example-box').style.display = 'none';
+    }
+
+    fcCounterEl.textContent = `${flashcardIndex + 1} of ${list.length}`;
+  }
+
+  function flipFlashcard() {
+    flashcardFlipped = !flashcardFlipped;
+    flashcard.classList.toggle('is-flipped', flashcardFlipped);
+  }
+
+  // --- Word Modal Management ---
+  function openAddModalWithWord(wordText) {
+    if (wordText && checkDuplicateAndShowPopup(wordText)) return;
+
+    modalWordTitle.textContent = 'Add New Word';
+    wordIdInput.value = '';
+    inputWord.value = wordText || '';
+    inputPronunciation.value = '';
+    inputDate.value = getTodayIso();
+    inputMeaning.value = '';
+    inputExample.value = '';
+    autofillHint.textContent = 'Click Auto-Fill to fetch pronunciation, definition & example';
+    autofillHint.style.color = 'var(--text-muted)';
+    modalWord.classList.remove('hidden');
+    
+    if (wordText) {
+      fetchDictionaryData(wordText);
+      setTimeout(() => inputMeaning.focus(), 150);
+    } else {
+      setTimeout(() => inputWord.focus(), 100);
+    }
+  }
+
+  function closeModal(modalEl) {
+    if (modalEl) modalEl.classList.add('hidden');
+  }
+
+  function handleSaveWord(e) {
+    e.preventDefault();
+    const wordVal = inputWord.value.trim();
+    const meaningVal = inputMeaning.value.trim();
+    const isoDate = inputDate.value;
+
+    if (!wordVal || !meaningVal || !isoDate) return;
+
+    // Check duplicate
+    if (checkDuplicateAndShowPopup(wordVal)) return;
+
+    const formattedDate = isoToFormatted(isoDate);
+
+    const newWord = {
+      id: 'w-' + Date.now(),
+      word: wordVal,
+      pronunciation: inputPronunciation.value.trim(),
+      meaning: meaningVal,
+      example: inputExample.value.trim(),
+      date: isoDate,
+      dateFormatted: formattedDate
+    };
+    wordsState.unshift(newWord);
+
+    saveWords();
+    renderApp();
+    closeModal(modalWord);
+  }
+
+  // --- Export & Import Markdown ---
+  function exportMarkdown() {
+    let md = `# Vocabulary Log\n\n`;
+
+    const groupsMap = new Map();
+    wordsState.forEach(w => {
+      const dateKey = w.dateFormatted || formatDateToRequired(new Date());
+      if (!groupsMap.has(dateKey)) groupsMap.set(dateKey, []);
+      groupsMap.get(dateKey).push(w);
+    });
+
+    const sortedGroupKeys = Array.from(groupsMap.keys()).sort((a, b) => {
+      return parseFormattedDate(b) - parseFormattedDate(a);
+    });
+
+    sortedGroupKeys.forEach(dateKey => {
+      md += `## ${dateKey}\n\n`;
+      groupsMap.get(dateKey).forEach(w => {
+        const pronStr = w.pronunciation ? ` (noted as "${w.pronunciation}")` : '';
+        md += `**${w.word}**${pronStr}\n`;
+        md += `Meaning: ${w.meaning}\n`;
+        if (w.example) {
+          md += `Example: "${w.example.replace(/^"|"$/g, '')}"\n`;
+        }
+        md += `\n`;
+      });
+    });
+
+    downloadFile(md, 'vocab-log.md', 'text/markdown');
+  }
+
+  function exportJson() {
+    const jsonStr = JSON.stringify(wordsState, null, 2);
+    downloadFile(jsonStr, 'vocab-log-backup.json', 'application/json');
+  }
+
+  function downloadFile(content, fileName, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function importMarkdownText() {
+    const text = importText.value.trim();
+    if (!text) {
+      alert('Please paste some Markdown content to import.');
+      return;
+    }
+
+    const lines = text.split('\n');
+    let currentDateStr = formatDateToRequired(new Date());
+    let importedCount = 0;
+    let currentItem = null;
+
+    const commitCurrent = () => {
+      if (currentItem && currentItem.word && currentItem.meaning) {
+        currentItem.id = 'w-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+        wordsState.push(currentItem);
+        importedCount++;
+      }
+      currentItem = null;
+    };
+
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+
+      if (trimmed.startsWith('## ')) {
+        commitCurrent();
+        currentDateStr = trimmed.replace('## ', '').trim();
+        return;
+      }
+
+      if (trimmed.startsWith('**')) {
+        commitCurrent();
+        const wordMatch = trimmed.match(/\*\*(.*?)\*\*/);
+        if (wordMatch) {
+          const wordText = wordMatch[1];
+          let pronText = '';
+          const pronMatch = trimmed.match(/\(noted as "(.*?)"\)/);
+          if (pronMatch) pronText = pronMatch[1];
+
+          currentItem = {
+            word: wordText,
+            pronunciation: pronText,
+            meaning: '',
+            example: '',
+            dateFormatted: currentDateStr,
+            date: formattedToIso(currentDateStr)
+          };
+        }
+        return;
+      }
+
+      if (currentItem) {
+        if (trimmed.startsWith('Meaning:')) {
+          currentItem.meaning = trimmed.replace('Meaning:', '').trim();
+        } else if (trimmed.startsWith('Example:')) {
+          let ex = trimmed.replace('Example:', '').trim();
+          ex = ex.replace(/^"|"$/g, '');
+          currentItem.example = ex;
+        }
+      }
+    });
+
+    commitCurrent();
+
+    if (importedCount > 0) {
+      saveWords();
+      renderApp();
+      closeModal(modalSync);
+      importText.value = '';
+      alert(`Successfully imported ${importedCount} words!`);
+    } else {
+      alert('Could not parse any valid word entries from the provided markdown.');
+    }
+  }
+
+  // Helper
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, function (m) {
+      return {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      }[m];
+    });
+  }
+
+  // --- Event Listeners Initialization ---
+  function initEvents() {
+    // Quick Add Form
+    formQuickAdd.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = quickAddInput.value.trim();
+      if (!val) return;
+      
+      if (!checkDuplicateAndShowPopup(val)) {
+        openAddModalWithWord(val);
+      }
+      quickAddInput.value = '';
+      if (quickAddDropdown) quickAddDropdown.classList.add('hidden');
+    });
+
+    // Clear Search Button
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      searchQuery = '';
+      clearSearchBtn.classList.add('hidden');
+      if (searchDropdown) searchDropdown.classList.add('hidden');
+      searchInput.focus();
+      renderWordsFeed();
+    });
+
+    // Keyboard Hotkey '/' for search
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== quickAddInput && !isModalOpen()) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === 'Escape') {
+        if (isModalOpen()) {
+          closeModal(modalWord);
+          closeModal(modalFlashcards);
+          closeModal(modalSync);
+          closeModal(modalActivity);
+          closeModal(modalDuplicate);
+        } else if (document.activeElement === searchInput) {
+          searchInput.blur();
+        }
+      } else if (!modalFlashcards.classList.contains('hidden')) {
+        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          flipFlashcard();
+        } else if (e.key === 'ArrowRight') {
+          flashcardIndex++;
+          updateFlashcardUI();
+        } else if (e.key === 'ArrowLeft') {
+          flashcardIndex--;
+          updateFlashcardUI();
+        }
+      }
+    });
+
+    function isModalOpen() {
+      return !modalWord.classList.contains('hidden') ||
+             !modalFlashcards.classList.contains('hidden') ||
+             !modalSync.classList.contains('hidden') ||
+             !modalActivity.classList.contains('hidden') ||
+             !modalDuplicate.classList.contains('hidden');
+    }
+
+    // Modal Triggers
+    btnMobileActivity.addEventListener('click', openMobileActivity);
+    document.getElementById('btn-flashcards').addEventListener('click', openFlashcards);
+    document.getElementById('btn-export-import').addEventListener('click', () => modalSync.classList.remove('hidden'));
+
+    // Modal Close Buttons
+    document.querySelectorAll('.modal-close-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const overlay = e.target.closest('.modal-overlay');
+        if (overlay) closeModal(overlay);
+      });
+    });
+
+    // Close modal on background click
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal(overlay);
+      });
+    });
+
+    // Form Word submit & Auto-fill
+    formWord.addEventListener('submit', handleSaveWord);
+    btnAutofill.addEventListener('click', () => fetchDictionaryData(inputWord.value));
+
+    // Delegation for Speak button in Feed
+    wordsFeedEl.addEventListener('click', (e) => {
+      const speakBtn = e.target.closest('.btn-speak');
+      if (speakBtn) {
+        const wordStr = speakBtn.dataset.word;
+        if (wordStr) speakWord(wordStr);
+      }
+    });
+
+    // Flashcard interaction
+    flashcard.addEventListener('click', flipFlashcard);
+    fcFlipBtn.addEventListener('click', flipFlashcard);
+    fcAudioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      speakWord(fcAudioBtn.dataset.word);
+    });
+
+    fcPrevBtn.addEventListener('click', () => {
+      flashcardIndex--;
+      updateFlashcardUI();
+    });
+
+    fcNextBtn.addEventListener('click', () => {
+      flashcardIndex++;
+      updateFlashcardUI();
+    });
+
+    // Touch Swipe support for flashcards
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const scene = document.querySelector('.flashcard-scene');
+
+    scene.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    scene.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      handleSwipe();
+    }, { passive: true });
+
+    function handleSwipe() {
+      const diff = touchEndX - touchStartX;
+      if (Math.abs(diff) > 50) {
+        if (diff < 0) {
+          flashcardIndex++;
+          updateFlashcardUI();
+        } else {
+          flashcardIndex--;
+          updateFlashcardUI();
+        }
+      }
+    }
+
+    // Export / Import listeners
+    document.getElementById('btn-export-md').addEventListener('click', exportMarkdown);
+    document.getElementById('btn-export-json').addEventListener('click', exportJson);
+    document.getElementById('btn-import-md').addEventListener('click', importMarkdownText);
+
+    // Initialize Autocomplete System
+    initAutocomplete();
+  }
+
+  // --- App Initialization ---
+  function init() {
+    loadWords();
+    initEvents();
+    renderApp();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
