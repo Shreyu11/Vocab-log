@@ -131,6 +131,19 @@ html, body {
   .mobile-search-only {
     display: flex !important;
   }
+
+  /* Strict 40px height enforcement on mobile for search bar, icon buttons & normal buttons */
+  .mobile-search-wrapper,
+  .mobile-search-wrapper input,
+  .btn,
+  .btn-icon-mobile,
+  .btn-quick-add,
+  .quick-add-box input {
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    box-sizing: border-box !important;
+  }
 }
 
 /* ==========================================================================
@@ -335,6 +348,7 @@ html, body {
     padding: 0 10px;
     width: 40px;
     height: 40px;
+    min-height: 40px;
   }
 }
 
