@@ -851,13 +851,13 @@
     renderTOC(groupsMap, sortedGroupKeys);
   }
 
-  // Render Table of Contents (TOC Sidebar)
+  // Render Table of Contents (Unboxed Minimalist List Sidebar)
   function renderTOC(groupsMap, sortedGroupKeys) {
     if (!tocNavEl) return;
     tocNavEl.innerHTML = '';
 
     if (sortedGroupKeys.length === 0) {
-      tocNavEl.innerHTML = '<div style="font-size:11.5px; color:var(--text-muted); font-style:italic; padding:4px;">No entries</div>';
+      tocNavEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-style:italic; padding:4px;">No entries</div>';
       return;
     }
 
@@ -869,10 +869,7 @@
 
       const dateLink = document.createElement('div');
       dateLink.className = 'toc-date-link';
-      dateLink.innerHTML = `
-        <span>${escapeHtml(dateKey)}</span>
-        <span class="toc-date-count">${items.length}</span>
-      `;
+      dateLink.textContent = dateKey;
 
       dateLink.addEventListener('click', () => {
         const groupEl = document.querySelector(`.date-group[data-date="${dateKey}"]`);
