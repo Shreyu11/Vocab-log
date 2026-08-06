@@ -148,12 +148,27 @@ html, body {
   .app-header {
     display: flex !important;
     justify-content: space-between !important;
+    margin-bottom: 14px !important;
   }
   .desktop-search-only {
     display: none !important;
   }
   .mobile-search-only {
     display: flex !important;
+  }
+
+  /* Sticky Search Bar on Mobile Top of List when Scrolling */
+  .mobile-search-wrapper {
+    position: sticky !important;
+    top: 10px !important;
+    z-index: 900 !important;
+    background: var(--bg-card) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  }
+
+  /* Adjust date header sticky offset below mobile sticky search bar */
+  .date-header {
+    top: 56px !important;
   }
 
   /* 40px height enforcement for individual buttons & search inputs */
