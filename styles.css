@@ -113,6 +113,10 @@ html, body {
 
 /* Desktop vs Mobile Responsiveness */
 @media (max-width: 1024px) {
+  .app-header {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    gap: 16px !important;
+  }
   .app-layout {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
@@ -141,6 +145,10 @@ html, body {
   .app-container {
     padding: 16px 14px 140px 14px;
   }
+  .app-header {
+    display: flex !important;
+    justify-content: space-between !important;
+  }
   .desktop-search-only {
     display: none !important;
   }
@@ -160,16 +168,16 @@ html, body {
 }
 
 /* ==========================================================================
-   Header Section
+   Header Section - Aligned with 3-Column Desktop Grid
    ========================================================================== */
 .app-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 24px;
   align-items: center;
-  justify-content: space-between;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 24px;
-  gap: 16px;
 }
 
 .brand {
@@ -191,16 +199,10 @@ html, body {
   color: var(--text-primary);
 }
 
-.brand-text .subtitle {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-/* Header Search Bar (Desktop) */
+/* Header Search Bar (Desktop - Spans 100% of Column 2) */
 .header-search-wrapper {
-  flex: 1;
-  max-width: 380px;
+  width: 100%;
+  max-width: 100%;
   height: 40px;
   min-height: 40px;
   position: relative;
@@ -298,6 +300,7 @@ html, body {
 .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   flex-shrink: 0;
 }
