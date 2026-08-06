@@ -174,23 +174,35 @@ html, body {
     display: flex !important;
   }
 
-  /* Sticky Search Bar on Mobile Top of List when Scrolling */
+  /* Mobile Search Bar: 56px Height & Sticky Top on Scroll */
   .mobile-search-wrapper {
     position: sticky !important;
     top: 10px !important;
     z-index: 900 !important;
     background: var(--bg-card) !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+    height: 56px !important;
+    min-height: 56px !important;
+    border-radius: var(--radius-lg) !important;
   }
 
-  /* Adjust date header sticky offset below mobile sticky search bar */
+  .mobile-search-wrapper input {
+    height: 56px !important;
+    line-height: 56px !important;
+    font-size: 14px !important;
+    padding: 0 36px 0 42px !important;
+  }
+
+  .mobile-search-wrapper .search-icon {
+    left: 14px !important;
+  }
+
+  /* Adjust date header sticky offset below 56px mobile sticky search bar */
   .date-header {
-    top: 56px !important;
+    top: 74px !important;
   }
 
-  /* 40px height enforcement for individual buttons & search inputs */
-  .mobile-search-wrapper,
-  .mobile-search-wrapper input,
+  /* 40px height enforcement for individual mobile action buttons */
   .btn,
   .btn-icon-mobile {
     height: 40px !important;
