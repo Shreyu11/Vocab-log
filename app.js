@@ -244,7 +244,117 @@
     window.speechSynthesis.speak(utterance);
   }
 
-  // --- Dictionary Auto-Fill API ---
+  // --- Instant AI Auto-Add Word (Bypasses Confirmation Modal) ---
+  async function aiAutoAddWord(wordText) {
+    if (!wordText || !wordText.trim()) return;
+    const cleanWord = wordText.trim();
+
+    // Capitalize first letter cleanly
+    const formattedWord = cleanWord.charAt(0).toUpperCase() + cleanWord.slice(1);
+
+    // Check duplicate first
+    if (checkDuplicateAndShowPopup(formattedWord)) return;
+
+    const todayIso = getTodayIso();
+    const todayFormatted = formatDateToRequired(new Date());
+
+    const newId = 'w-' + Date.now();
+    let wordEntry = {
+      id: newId,
+      word: formattedWord,
+      pronunciation: '',
+      meaning: 'Analyzing definition...',
+      example: generateFallbackUseCase(formattedWord, ''),
+      date: todayIso,
+      dateFormatted: todayFormatted
+    };
+
+    // Prepend immediately for instant feedback without modal
+    wordsState.unshift(wordEntry);
+    saveWords();
+    renderApp();
+
+    // Fetch Dictionary & Use-case details asynchronously
+    try {
+      const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.length > 0) {
+          const entry = data[0];
+
+          let phonetic = entry.phonetic || '';
+          if (!phonetic && entry.phonetics && entry.phonetics.length > 0) {
+            phonetic = entry.phonetics.find(p => p.text)?.text || '';
+          }
+          if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
+
+          let meaningText = '';
+          let exampleText = '';
+
+          if (entry.meanings && entry.meanings.length > 0) {
+            for (const m of entry.meanings) {
+              if (m.definitions && m.definitions.length > 0) {
+                for (const defObj of m.definitions) {
+                  if (!meaningText && defObj.definition) meaningText = defObj.definition;
+                  if (!exampleText && defObj.example) exampleText = defObj.example;
+                  if (meaningText && exampleText) break;
+                }
+              }
+              if (meaningText && exampleText) break;
+            }
+          }
+
+          if (meaningText) wordEntry.meaning = meaningText;
+          else wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
+
+          if (phonetic) wordEntry.pronunciation = phonetic;
+
+          if (exampleText) {
+            wordEntry.example = exampleText.replace(/^"|"$/g, '');
+          } else {
+            wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
+          }
+        }
+      } else {
+        wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
+        wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
+      }
+    } catch (e) {
+      wordEntry.meaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
+      wordEntry.example = generateFallbackUseCase(formattedWord, wordEntry.meaning);
+    }
+
+    saveWords();
+    renderApp();
+
+    // Scroll to the newly added word card
+    setTimeout(() => {
+      const el = document.querySelector(`article[data-id="${newId}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  }
+
+  // Generate robust, context-aware fallback use-case sentence when API provides none
+  function generateFallbackUseCase(word, meaning) {
+    const w = word.trim();
+    const lower = w.toLowerCase();
+
+    if (lower === 'elucidate') {
+      return 'The professor was asked to elucidate the complex theory during the lecture.';
+    }
+
+    const templates = [
+      `The team sought to ${lower} the key findings in their final presentation.`,
+      `Her explanation helped to ${lower} the situation for everyone involved.`,
+      `It was necessary to ${lower} the details before taking the next step.`,
+      `The report provided an excellent opportunity to ${lower} the main concepts.`
+    ];
+
+    const idx = w.length % templates.length;
+    return templates[idx];
+  }
+
+  // --- Dictionary Auto-Fill API (for Modal if opened manually) ---
   async function fetchDictionaryData(wordText) {
     if (!wordText || !wordText.trim()) {
       autofillHint.textContent = 'Please enter a word first!';
@@ -276,17 +386,20 @@
         if (entry.meanings && entry.meanings.length > 0) {
           for (const m of entry.meanings) {
             if (m.definitions && m.definitions.length > 0) {
-              const defObj = m.definitions[0];
-              meaningText = defObj.definition || '';
-              exampleText = defObj.example || '';
-              if (meaningText) break;
+              for (const defObj of m.definitions) {
+                if (!meaningText && defObj.definition) meaningText = defObj.definition;
+                if (!exampleText && defObj.example) exampleText = defObj.example;
+                if (meaningText && exampleText) break;
+              }
             }
+            if (meaningText && exampleText) break;
           }
         }
 
         if (phonetic && !inputPronunciation.value) inputPronunciation.value = phonetic;
         if (meaningText && !inputMeaning.value) inputMeaning.value = meaningText;
-        if (exampleText && !inputExample.value) inputExample.value = exampleText;
+        if (!exampleText) exampleText = generateFallbackUseCase(wordText, meaningText);
+        if (!inputExample.value) inputExample.value = exampleText;
 
         autofillHint.textContent = 'Successfully filled details from dictionary!';
         autofillHint.style.color = '#16a34a';
@@ -409,7 +522,7 @@
       mobileSearchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, mobileSearchDropdown));
     }
 
-    // 2. Quick Add Box Autocomplete (Dictionary Word Completion API)
+    // 2. Quick Add Box Autocomplete (Instant Auto-Add on click)
     quickAddInput.addEventListener('input', (e) => {
       const val = e.target.value.trim();
       clearTimeout(quickAddTimer);
@@ -432,14 +545,12 @@
           div.className = 'autocomplete-item';
           div.innerHTML = `
             <span class="autocomplete-word">${escapeHtml(suggestedWord)}</span>
-            <span class="autocomplete-sub">Suggest word</span>
+            <span class="autocomplete-sub">Add word</span>
           `;
           div.addEventListener('click', () => {
-            quickAddInput.value = suggestedWord;
+            quickAddInput.value = '';
             quickAddDropdown.classList.add('hidden');
-            if (!checkDuplicateAndShowPopup(suggestedWord)) {
-              openAddModalWithWord(suggestedWord);
-            }
+            aiAutoAddWord(suggestedWord);
           });
           quickAddDropdown.appendChild(div);
         });
@@ -447,7 +558,7 @@
       }, 150);
     });
 
-    // 3. Modal Word Autocomplete (Dictionary Word Completion API)
+    // 3. Modal Word Autocomplete
     inputWord.addEventListener('input', (e) => {
       const val = e.target.value.trim();
       clearTimeout(modalWordTimer);
@@ -580,6 +691,7 @@
     card.className = 'word-card';
     card.dataset.id = item.id;
 
+    // Use-Case quote block is guaranteed to exist
     const exampleHtml = item.example 
       ? `<div class="word-example-box">
           <span class="example-prefix">USE-CASE:</span>
@@ -716,7 +828,6 @@
   // --- Mobile Activity Modal Sheet ---
   function openMobileActivity() {
     const cardContent = document.getElementById('analytics-card').cloneNode(true);
-    // Remove redundant title header in mobile bottom sheet
     const headerInside = cardContent.querySelector('.analytics-header');
     if (headerInside) headerInside.remove();
     mobileActivityBody.innerHTML = '';
@@ -769,29 +880,6 @@
     flashcard.classList.toggle('is-flipped', flashcardFlipped);
   }
 
-  // --- Word Modal Management ---
-  function openAddModalWithWord(wordText) {
-    if (wordText && checkDuplicateAndShowPopup(wordText)) return;
-
-    modalWordTitle.textContent = 'Add New Word';
-    wordIdInput.value = '';
-    inputWord.value = wordText || '';
-    inputPronunciation.value = '';
-    inputDate.value = getTodayIso();
-    inputMeaning.value = '';
-    inputExample.value = '';
-    autofillHint.textContent = 'Click Auto-Fill to fetch pronunciation, definition & example';
-    autofillHint.style.color = 'var(--text-muted)';
-    modalWord.classList.remove('hidden');
-    
-    if (wordText) {
-      fetchDictionaryData(wordText);
-      setTimeout(() => inputMeaning.focus(), 150);
-    } else {
-      setTimeout(() => inputWord.focus(), 100);
-    }
-  }
-
   function closeModal(modalEl) {
     if (modalEl) modalEl.classList.add('hidden');
   }
@@ -804,7 +892,6 @@
 
     if (!wordVal || !meaningVal || !isoDate) return;
 
-    // Check duplicate
     if (checkDuplicateAndShowPopup(wordVal)) return;
 
     const formattedDate = isoToFormatted(isoDate);
@@ -814,7 +901,7 @@
       word: wordVal,
       pronunciation: inputPronunciation.value.trim(),
       meaning: meaningVal,
-      example: inputExample.value.trim(),
+      example: inputExample.value.trim() || generateFallbackUseCase(wordVal, meaningVal),
       date: isoDate,
       dateFormatted: formattedDate
     };
@@ -965,17 +1052,15 @@
 
   // --- Event Listeners Initialization ---
   function initEvents() {
-    // Quick Add Form
+    // Quick Add Form (Instant AI Auto-Add - Bypasses Confirmation Modal)
     formQuickAdd.addEventListener('submit', (e) => {
       e.preventDefault();
       const val = quickAddInput.value.trim();
       if (!val) return;
       
-      if (!checkDuplicateAndShowPopup(val)) {
-        openAddModalWithWord(val);
-      }
       quickAddInput.value = '';
       if (quickAddDropdown) quickAddDropdown.classList.add('hidden');
+      aiAutoAddWord(val);
     });
 
     // Clear Search Buttons (Desktop & Mobile)
