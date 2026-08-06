@@ -1224,6 +1224,10 @@
     
     flashcardFlipped = false;
     flashcard.classList.remove('is-flipped');
+    if (fcFlipBtn) {
+      const span = fcFlipBtn.querySelector('span');
+      if (span) span.textContent = 'Show Meaning';
+    }
 
     fcWordEl.textContent = currentWord.word;
     fcPronEl.textContent = currentWord.pronunciation || '/—/';
@@ -1243,6 +1247,13 @@
   function flipFlashcard() {
     flashcardFlipped = !flashcardFlipped;
     flashcard.classList.toggle('is-flipped', flashcardFlipped);
+
+    if (fcFlipBtn) {
+      const span = fcFlipBtn.querySelector('span');
+      if (span) {
+        span.textContent = flashcardFlipped ? 'Show Word' : 'Show Meaning';
+      }
+    }
   }
 
   function closeModal(modalEl) {
