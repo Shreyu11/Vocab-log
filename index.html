@@ -16,7 +16,10 @@
     <!-- Top Header -->
     <header class="app-header">
       <div class="brand">
-        <div class="brand-icon">📖</div>
+        <div class="brand-icon">
+          <!-- Official Lucide: book-open -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
         <div class="brand-text">
           <h1>Vocab Log</h1>
           <p class="subtitle">Daily lexicon & memory builder</p>
@@ -25,7 +28,8 @@
 
       <!-- Integrated Header Search Bar (Desktop View Only) -->
       <div class="header-search-wrapper desktop-search-only" id="search-wrapper">
-        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <!-- Official Lucide: search -->
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="text" id="search-input" placeholder="Search words, meanings, examples... (Press '/')" autocomplete="off">
         <button id="clear-search" class="clear-search-btn hidden" title="Clear search">&times;</button>
         <span class="search-kbd-hint">/</span>
@@ -37,15 +41,18 @@
       <!-- Right-Aligned Header Action Buttons (3 Icon Buttons on Mobile) -->
       <div class="header-actions">
         <button id="btn-mobile-activity" class="btn btn-secondary btn-icon-mobile activity-mobile-only" title="View Activity">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <!-- Official Lucide: bar-chart-2 -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>
           <span class="btn-text">Activity</span>
         </button>
         <button id="btn-flashcards" class="btn btn-secondary btn-icon-mobile" title="Practice Flashcards">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="10" x="2" y="9" rx="2"/><path d="M6 5h12a2 2 0 0 1 2 2v2"/></svg>
+          <!-- Official Lucide: layers -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.5-8.58 3.91a2 2 0 0 1-1.66 0L3.18 12.5"/><path d="m22 17.5-8.58 3.91a2 2 0 0 1-1.66 0L3.18 17.5"/></svg>
           <span class="btn-text">Flashcards</span>
         </button>
         <button id="btn-export-import" class="btn btn-secondary btn-icon-mobile" title="Sync / Backup">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <!-- Official Lucide: refresh-cw -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
           <span class="btn-text">Sync</span>
         </button>
       </div>
@@ -59,7 +66,8 @@
 
         <!-- Mobile End-to-End Search Bar (Visible on Mobile Top of List) -->
         <div class="mobile-search-wrapper mobile-search-only" id="mobile-search-wrapper">
-          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <!-- Official Lucide: search -->
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input type="text" id="mobile-search-input" placeholder="Search words, meanings, examples..." autocomplete="off">
           <button id="mobile-clear-search" class="clear-search-btn hidden" title="Clear search">&times;</button>
           <div id="mobile-search-autocomplete" class="autocomplete-dropdown hidden"></div>
@@ -70,7 +78,8 @@
           <form id="form-quick-add" class="quick-add-box" style="position: relative;">
             <input type="text" id="quick-add-input" placeholder="Add the new words you came across today" autocomplete="off">
             <button type="submit" class="btn btn-primary btn-quick-add">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <!-- Official Lucide: plus -->
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
               <span>Add word</span>
             </button>
             
@@ -86,7 +95,10 @@
 
         <!-- Empty State -->
         <div id="empty-state" class="empty-state hidden">
-          <div class="empty-icon">🔍</div>
+          <div class="empty-icon">
+            <!-- Official Lucide: search -->
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
           <h3>No words found</h3>
           <p id="empty-state-msg">Try searching for something else or add a new word above.</p>
         </div>
@@ -167,7 +179,8 @@
           <div class="input-with-action">
             <input type="text" id="input-word" placeholder="e.g. Serendipity" required autocomplete="off">
             <button type="button" id="btn-autofill" class="btn btn-secondary btn-sm" title="Lookup dictionary & auto-fill">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+              <!-- Official Lucide: sparkles -->
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>
               <span>Auto-Fill</span>
             </button>
           </div>
@@ -214,7 +227,10 @@
         <button class="btn-close modal-close-btn">&times;</button>
       </div>
       <div class="modal-body" style="text-align: center; gap: 16px; padding: 24px 20px;">
-        <div style="font-size: 32px; line-height: 1;">📌</div>
+        <div style="display: flex; justify-content: center; color: var(--text-secondary);">
+          <!-- Official Lucide: info -->
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </div>
         <p id="duplicate-msg" style="font-size: 14px; color: var(--text-primary); line-height: 1.5; margin: 0;"></p>
         <div style="display: flex; gap: 10px; justify-content: center; width: 100%; margin-top: 6px;">
           <button type="button" class="btn btn-secondary modal-close-btn" style="flex: 1;">Close</button>
@@ -260,7 +276,8 @@
                 <div class="fc-pron-wrap">
                   <span id="fc-pron" class="phonetic-badge">/pronunciation/</span>
                   <button id="fc-audio-btn" class="audio-btn" title="Listen pronunciation">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    <!-- Official Lucide: volume-2 -->
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                   </button>
                 </div>
               </div>
@@ -286,13 +303,15 @@
         <!-- Touch / Keyboard Controls (Icon Only Next/Prev Buttons) -->
         <div class="flashcard-controls">
           <button id="fc-prev-btn" class="btn btn-secondary fc-nav-btn" title="Previous card" aria-label="Previous card">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            <!-- Official Lucide: chevron-left -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <button id="fc-flip-btn" class="btn btn-secondary">
             <span>Flip Card</span>
           </button>
           <button id="fc-next-btn" class="btn btn-primary fc-nav-btn" title="Next card" aria-label="Next card">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            <!-- Official Lucide: chevron-right -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
@@ -311,11 +330,13 @@
         
         <div class="sync-actions-grid">
           <button id="btn-export-md" class="btn btn-secondary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+            <!-- Official Lucide: file-text -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
             <span>Export as Markdown</span>
           </button>
           <button id="btn-export-json" class="btn btn-secondary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <!-- Official Lucide: download -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             <span>Export Backup (JSON)</span>
           </button>
         </div>
