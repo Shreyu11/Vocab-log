@@ -71,7 +71,7 @@ html, body {
 .app-container {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 24px 20px 80px 20px;
+  padding: 0 20px 80px 20px;
 }
 
 /* 3-Column Desktop Grid Layout (200px TOC / 1fr Main Feed / 280px Activity Sidebar) */
@@ -84,8 +84,8 @@ html, body {
 
 .layout-toc {
   position: sticky;
-  top: 24px;
-  max-height: calc(100vh - 48px);
+  top: 100px;
+  max-height: calc(100vh - 120px);
   overflow-y: auto;
 }
 
@@ -99,7 +99,7 @@ html, body {
 
 .layout-sidebar {
   position: sticky;
-  top: 24px;
+  top: 100px;
 }
 
 /* Hide Activity Button on Desktop, Show only on Mobile */
@@ -118,10 +118,11 @@ html, body {
   }
   .date-header {
     cursor: default !important;
-    background: transparent !important;
+    background: var(--bg-main) !important;
+    top: 96px !important; /* Offset below sticky desktop header */
   }
   .date-header:hover {
-    background: transparent !important;
+    background: var(--bg-main) !important;
   }
   .date-group.is-collapsed .words-list {
     display: flex !important;
@@ -160,12 +161,16 @@ html, body {
 
 @media (max-width: 680px) {
   .app-container {
-    padding: 16px 14px 140px 14px;
+    padding: 12px 14px 140px 14px;
   }
   .app-header {
+    position: relative !important; /* Non-sticky on mobile since search bar is separate sticky */
+    top: auto !important;
     display: flex !important;
     justify-content: space-between !important;
     margin-bottom: 14px !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
   }
   .desktop-search-only {
     display: none !important;
@@ -212,13 +217,18 @@ html, body {
 }
 
 /* ==========================================================================
-   Header Section - Aligned with 3-Column Desktop Grid
+   Header Section - Aligned with 3-Column Desktop Grid (Sticky / Fixed in Place on Desktop)
    ========================================================================== */
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: var(--bg-main);
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) 280px;
   gap: 24px;
   align-items: center;
+  padding-top: 18px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 24px;
