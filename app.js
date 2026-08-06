@@ -649,7 +649,8 @@
     matrixGridEl.innerHTML = '';
     matrixMonthsEl.innerHTML = '';
 
-    const WEEKS_COUNT = 16;
+    // 13 Weeks = Current Month + Last 2 Months (Jun, Jul, Aug)
+    const WEEKS_COUNT = 13;
     const now = new Date();
     
     const countByDate = {};
