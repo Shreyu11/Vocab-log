@@ -383,31 +383,102 @@
     return [...new Set(candidates)];
   }
 
-  // --- Helper to extract Primary & Secondary Meanings from Dictionary API Entry ---
-  function extractPrimaryAndSecondaryMeanings(entry) {
-    if (!entry || !entry.meanings || entry.meanings.length === 0) return '';
-    
-    const definitionsList = [];
-    
-    for (const m of entry.meanings) {
-      if (m.definitions && m.definitions.length > 0) {
-        for (const defObj of m.definitions) {
-          if (defObj.definition && defObj.definition.trim()) {
-            const cleanDef = defObj.definition.trim();
-            if (!definitionsList.includes(cleanDef)) {
-              definitionsList.push(cleanDef);
-              if (definitionsList.length >= 2) break;
+  // --- Helper to extract Primary & Secondary Meanings from Dictionary API full data array ---
+  // Accepts the full `data` array returned by the API (multiple entries, each may have different
+  // parts of speech). Uses a preference order: adjective > verb > noun > other, so that the
+  // most commonly-known sense of a word is shown (e.g. "mercurial" as an adjective, not a plant).
+  function extractPrimaryAndSecondaryMeanings(dataOrEntry) {
+    // Accept either the full data array or a single entry (backwards compat)
+    const entries = Array.isArray(dataOrEntry) ? dataOrEntry : [dataOrEntry];
+    if (!entries || entries.length === 0) return '';
+
+    // Collect all meanings across all entries, tagged with their part of speech
+    const POS_PRIORITY = ['adjective', 'verb', 'adverb', 'noun', 'pronoun', 'preposition', 'conjunction', 'interjection'];
+
+    // Build a map: pos -> [definitions]
+    const posMap = {};
+    for (const entry of entries) {
+      if (!entry || !entry.meanings) continue;
+      for (const m of entry.meanings) {
+        const pos = (m.partOfSpeech || 'other').toLowerCase();
+        if (!posMap[pos]) posMap[pos] = [];
+        if (m.definitions) {
+          for (const defObj of m.definitions) {
+            if (defObj.definition && defObj.definition.trim()) {
+              const cleanDef = defObj.definition.trim();
+              if (!posMap[pos].includes(cleanDef)) {
+                posMap[pos].push(cleanDef);
+              }
             }
+          }
+        }
+      }
+    }
+
+    // Collect definitions in priority order
+    const definitionsList = [];
+    for (const pos of POS_PRIORITY) {
+      if (posMap[pos] && posMap[pos].length > 0) {
+        for (const def of posMap[pos]) {
+          if (!definitionsList.includes(def)) {
+            definitionsList.push(def);
+            if (definitionsList.length >= 2) break;
           }
         }
       }
       if (definitionsList.length >= 2) break;
     }
 
+    // If still not enough, fill from remaining parts of speech
+    if (definitionsList.length < 2) {
+      for (const pos of Object.keys(posMap)) {
+        if (POS_PRIORITY.includes(pos)) continue; // already tried
+        for (const def of posMap[pos]) {
+          if (!definitionsList.includes(def)) {
+            definitionsList.push(def);
+            if (definitionsList.length >= 2) break;
+          }
+        }
+        if (definitionsList.length >= 2) break;
+      }
+    }
+
     if (definitionsList.length >= 2) {
       return `1. ${definitionsList[0]}\n2. ${definitionsList[1]}`;
     } else if (definitionsList.length === 1) {
       return definitionsList[0];
+    }
+    return '';
+  }
+
+  // --- Helper to extract a usage example from the best-matching entry in a full data array ---
+  function extractBestExample(dataOrEntry) {
+    const entries = Array.isArray(dataOrEntry) ? dataOrEntry : [dataOrEntry];
+    const POS_PRIORITY = ['adjective', 'verb', 'adverb', 'noun'];
+    // Try preferred parts of speech first
+    for (const pos of POS_PRIORITY) {
+      for (const entry of entries) {
+        if (!entry || !entry.meanings) continue;
+        for (const m of entry.meanings) {
+          if ((m.partOfSpeech || '').toLowerCase() !== pos) continue;
+          if (m.definitions) {
+            for (const defObj of m.definitions) {
+              if (defObj.example) return defObj.example;
+            }
+          }
+        }
+      }
+    }
+    // Fallback: any example from any entry
+    for (const entry of entries) {
+      if (!entry || !entry.meanings) continue;
+      for (const m of entry.meanings) {
+        if (m.definitions) {
+          for (const defObj of m.definitions) {
+            if (defObj.example) return defObj.example;
+          }
+        }
+      }
     }
     return '';
   }
@@ -571,6 +642,7 @@
         const data = await resp.json();
         if (data && data.length > 0) {
           isValidWord = true;
+          // Use first entry for phonetic (they're usually identical across entries)
           const entry = data[0];
 
           let phonetic = entry.phonetic || '';
@@ -580,23 +652,11 @@
           if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
           fetchedPron = phonetic;
 
-          // Extract Primary & Secondary meanings
-          fetchedMeaning = extractPrimaryAndSecondaryMeanings(entry);
+          // Extract meanings across ALL entries using preference-ordered POS selection
+          fetchedMeaning = extractPrimaryAndSecondaryMeanings(data);
 
-          // Find example
-          if (entry.meanings && entry.meanings.length > 0) {
-            for (const m of entry.meanings) {
-              if (m.definitions && m.definitions.length > 0) {
-                for (const defObj of m.definitions) {
-                  if (defObj.example) {
-                    fetchedExample = defObj.example;
-                    break;
-                  }
-                }
-              }
-              if (fetchedExample) break;
-            }
-          }
+          // Find best example across all entries (prefer adjective/verb)
+          fetchedExample = extractBestExample(data);
         }
       } else {
         // Backup validation + definition fetch via Datamuse API (with md=d for definitions)
@@ -632,7 +692,7 @@
                   if (baseResp.ok) {
                     const baseData = await baseResp.json();
                     if (baseData && baseData.length > 0) {
-                      const baseMeaning = extractPrimaryAndSecondaryMeanings(baseData[0]);
+                      const baseMeaning = extractPrimaryAndSecondaryMeanings(baseData);
                       if (baseMeaning) {
                         fetchedMeaning = baseMeaning;
                       }
@@ -645,19 +705,9 @@
                         if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
                         fetchedPron = phonetic;
                       }
-                      // Also grab example from base word
-                      if (!fetchedExample && baseData[0].meanings) {
-                        for (const m of baseData[0].meanings) {
-                          if (m.definitions) {
-                            for (const defObj of m.definitions) {
-                              if (defObj.example) {
-                                fetchedExample = defObj.example;
-                                break;
-                              }
-                            }
-                          }
-                          if (fetchedExample) break;
-                        }
+                      // Also grab best example from base word
+                      if (!fetchedExample) {
+                        fetchedExample = extractBestExample(baseData);
                       }
                       if (fetchedMeaning) break; // Found a good base word, stop trying
                     }
@@ -777,21 +827,11 @@
           }
           if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
 
-          meaningText = extractPrimaryAndSecondaryMeanings(entry);
+          // Extract meanings across ALL entries using preference-ordered POS selection
+          meaningText = extractPrimaryAndSecondaryMeanings(data);
 
-          if (entry.meanings && entry.meanings.length > 0) {
-            for (const m of entry.meanings) {
-              if (m.definitions && m.definitions.length > 0) {
-                for (const defObj of m.definitions) {
-                  if (defObj.example) {
-                    exampleText = defObj.example;
-                    break;
-                  }
-                }
-              }
-              if (exampleText) break;
-            }
-          }
+          // Find best example across all entries (prefer adjective/verb)
+          exampleText = extractBestExample(data);
         }
       }
 
@@ -832,7 +872,7 @@
               const baseData = await baseResp.json();
               if (baseData && baseData.length > 0) {
                 foundData = true;
-                meaningText = extractPrimaryAndSecondaryMeanings(baseData[0]) || '';
+                meaningText = extractPrimaryAndSecondaryMeanings(baseData) || '';
                 if (!phonetic) {
                   phonetic = baseData[0].phonetic || '';
                   if (!phonetic && baseData[0].phonetics && baseData[0].phonetics.length > 0) {
@@ -840,18 +880,8 @@
                   }
                   if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
                 }
-                if (!exampleText && baseData[0].meanings) {
-                  for (const m of baseData[0].meanings) {
-                    if (m.definitions) {
-                      for (const defObj of m.definitions) {
-                        if (defObj.example) {
-                          exampleText = defObj.example;
-                          break;
-                        }
-                      }
-                    }
-                    if (exampleText) break;
-                  }
+                if (!exampleText) {
+                  exampleText = extractBestExample(baseData);
                 }
                 if (meaningText) break; // Found a good base word, stop trying
               }
