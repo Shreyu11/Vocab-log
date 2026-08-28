@@ -47,6 +47,13 @@
   let modalWordTimer = null;
   let pendingDeleteId = null;
 
+  // --- Firebase / Sync State ---
+  let currentUser = null;           // Firebase user object when signed in
+  let firestoreUnsubscribe = null;  // Unsubscribe fn for onSnapshot listener
+  let syncDotEl = null;             // Cached sync dot element
+  let isSyncing = false;            // True while a write is in flight
+  const IMPORT_DONE_KEY = 'vocab_local_import_done'; // localStorage flag
+
   // Track collapsible date section states (Mobile only)
   const collapsedDateKeys = new Set();
   const userToggledDates = new Set();
@@ -296,11 +303,12 @@
 
   // --- Storage Management & Data Migration ---
   function loadWords() {
+    // Only used in local (signed-out) mode
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         wordsState = JSON.parse(stored);
-        
+
         // Auto-repair existing words in storage that contain generic fallback sentences
         let repaired = false;
         wordsState.forEach(w => {
@@ -309,10 +317,10 @@
             repaired = true;
           }
         });
-        if (repaired) saveWords();
+        if (repaired) saveWordsLocal();
       } else {
         wordsState = [...INITIAL_WORDS];
-        saveWords();
+        saveWordsLocal();
       }
     } catch (e) {
       console.error('Failed to load words from localStorage:', e);
@@ -320,11 +328,113 @@
     }
   }
 
-  function saveWords() {
+  // Save to localStorage (always, as a local cache)
+  function saveWordsLocal() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(wordsState));
     } catch (e) {
-      console.error('Failed to save words:', e);
+      console.error('Failed to save words locally:', e);
+    }
+  }
+
+  // Main saveWords — routes to Firestore when signed in, localStorage when not
+  function saveWords() {
+    saveWordsLocal(); // always keep local cache in sync
+    if (currentUser) {
+      // Firestore writes happen individually via saveWordToFirestore / deleteWordFromFirestore
+      // This is a no-op for the Firestore path (individual writes handle it)
+    }
+  }
+
+  // Save a single word document to Firestore
+  async function saveWordToFirestore(wordEntry) {
+    if (!currentUser || !window._fbDb) return;
+    setSyncDot('syncing');
+    try {
+      const docRef = window._fbDoc(
+        window._fbDb,
+        'users', currentUser.uid, 'words', wordEntry.id
+      );
+      await window._fbSetDoc(docRef, {
+        ...wordEntry,
+        updatedAt: window._fbServerTimestamp()
+      });
+    } catch (e) {
+      console.error('Firestore write failed:', e);
+    } finally {
+      setSyncDot('synced');
+    }
+  }
+
+  // Delete a single word document from Firestore
+  async function deleteWordFromFirestore(wordId) {
+    if (!currentUser || !window._fbDb) return;
+    setSyncDot('syncing');
+    try {
+      const docRef = window._fbDoc(
+        window._fbDb,
+        'users', currentUser.uid, 'words', wordId
+      );
+      await window._fbDeleteDoc(docRef);
+    } catch (e) {
+      console.error('Firestore delete failed:', e);
+    } finally {
+      setSyncDot('synced');
+    }
+  }
+
+  // Batch upload all local words to Firestore (used during local import)
+  async function batchUploadWordsToFirestore(words) {
+    if (!currentUser || !window._fbDb || words.length === 0) return;
+    setSyncDot('syncing');
+    try {
+      const batch = window._fbWriteBatch(window._fbDb);
+      words.forEach(w => {
+        const docRef = window._fbDoc(
+          window._fbDb,
+          'users', currentUser.uid, 'words', w.id
+        );
+        batch.set(docRef, { ...w, updatedAt: window._fbServerTimestamp() });
+      });
+      await batch.commit();
+    } catch (e) {
+      console.error('Batch upload failed:', e);
+    } finally {
+      setSyncDot('synced');
+    }
+  }
+
+  // Attach real-time Firestore listener for the signed-in user's words
+  function attachFirestoreListener(uid) {
+    if (firestoreUnsubscribe) {
+      firestoreUnsubscribe();
+      firestoreUnsubscribe = null;
+    }
+    if (!window._fbDb) return;
+
+    const wordsCol = window._fbCollection(window._fbDb, 'users', uid, 'words');
+    firestoreUnsubscribe = window._fbOnSnapshot(wordsCol, (snapshot) => {
+      wordsState = snapshot.docs.map(d => d.data());
+      // Sort by date desc as canonical order
+      wordsState.sort((a, b) => {
+        const da = parseFormattedDate(a.dateFormatted);
+        const db2 = parseFormattedDate(b.dateFormatted);
+        return db2 - da;
+      });
+      saveWordsLocal(); // keep local cache updated
+      renderApp();
+      setSyncDot('synced');
+    }, (err) => {
+      console.error('Firestore listener error:', err);
+      setSyncDot('local');
+    });
+  }
+
+  // Detach Firestore listener and revert to local mode
+  function detachFirestoreListener() {
+    if (firestoreUnsubscribe) {
+      firestoreUnsubscribe();
+      firestoreUnsubscribe = null;
     }
   }
 
@@ -532,9 +642,11 @@
 
   function handleConfirmDelete() {
     if (!pendingDeleteId) return;
-    wordsState = wordsState.filter(w => w.id !== pendingDeleteId);
+    const idToDelete = pendingDeleteId;
+    wordsState = wordsState.filter(w => w.id !== idToDelete);
     pendingDeleteId = null;
-    saveWords();
+    saveWordsLocal();
+    if (currentUser) deleteWordFromFirestore(idToDelete);
     renderApp();
     closeModal(modalDelete);
   }
@@ -604,13 +716,14 @@
         <div class="skeleton-shimmer skeleton-box-line"></div>
       </div>
     `;
+    }
 
     targetListEl.insertBefore(skCard, targetListEl.firstChild);
     skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // --- Instant AI Auto-Add Word with Dictionary Validation Check & Primary/Secondary Meanings ---
-  async function aiAutoAddWord(wordText) {
+  async function aiAutoAddWord(wordText, fromSuggestion = false) {
     if (!wordText || !wordText.trim()) return;
     const cleanWord = wordText.trim();
 
@@ -630,12 +743,14 @@
     const todayFormatted = formatDateToRequired(new Date());
     const newId = 'w-' + Date.now();
 
-    let isValidWord = false;
+    // Words selected from the autocomplete suggestion list are already sourced from a
+    // dictionary API — skip strict re-validation and just fetch their definitions.
+    let isValidWord = fromSuggestion;
     let fetchedMeaning = '';
     let fetchedPron = '';
     let fetchedExample = '';
 
-    // 2. Perform Dictionary API Validation
+    // 2. Perform Dictionary API Validation + Definition Fetch
     try {
       const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
       if (resp.ok) {
@@ -658,7 +773,7 @@
           // Find best example across all entries (prefer adjective/verb)
           fetchedExample = extractBestExample(data);
         }
-      } else {
+      } else if (!fromSuggestion) {
         // Backup validation + definition fetch via Datamuse API (with md=d for definitions)
         const datamuseResp = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(formattedWord.toLowerCase())}&md=d&max=1`);
         if (datamuseResp.ok) {
@@ -721,7 +836,10 @@
         }
       }
     } catch (e) {
+      // Network error — dictionary API is unreachable. Don't block the user for this;
+      // treat word as valid so it can still be added.
       console.warn('Word validation network check failed:', e);
+      isValidWord = true;
     }
 
     // Ensure smooth processing state (minimum 800ms shimmer pulse)
@@ -779,7 +897,8 @@
 
     // 3. Prepend to state, save, and replace skeleton card with real word card
     wordsState.unshift(wordEntry);
-    saveWords();
+    saveWordsLocal();
+    if (currentUser) saveWordToFirestore(wordEntry);
     renderApp();
 
     // Scroll to the newly added word card smoothly & trigger shimmer pulse
@@ -1063,11 +1182,12 @@
               div.classList.add('active');
             });
 
+
             div.addEventListener('click', () => {
               quickAddInput.value = '';
               resetQuickAddInputHeight();
               quickAddDropdown.classList.add('hidden');
-              aiAutoAddWord(suggestedWord);
+              aiAutoAddWord(suggestedWord, true);
             });
             quickAddDropdown.appendChild(div);
           });
@@ -1625,7 +1745,8 @@
     };
     wordsState.unshift(newWord);
 
-    saveWords();
+    saveWordsLocal();
+    if (currentUser) saveWordToFirestore(newWord);
     renderApp();
     closeModal(modalWord);
   }
@@ -1744,7 +1865,7 @@
     commitCurrent();
 
     if (importedCount > 0) {
-      saveWords();
+      saveWordsLocal();
       renderApp();
       closeModal(modalSync);
       importText.value = '';
@@ -1869,7 +1990,19 @@
     document.getElementById('btn-flashcards').addEventListener('click', openFlashcards);
     document.getElementById('btn-export-import').addEventListener('click', () => modalSync.classList.remove('hidden'));
 
-    // Modal Close Buttons
+    // Profile button
+    document.getElementById('btn-profile').addEventListener('click', openProfileModal);
+    document.getElementById('btn-google-signin').addEventListener('click', signInWithGoogle);
+    document.getElementById('btn-signout').addEventListener('click', signOutUser);
+
+    // Local import prompt buttons
+    document.getElementById('btn-confirm-local-import').addEventListener('click', confirmLocalImport);
+    document.getElementById('btn-skip-local-import').addEventListener('click', () => {
+      localStorage.setItem(IMPORT_DONE_KEY, '1');
+      closeModal(document.getElementById('modal-import-local'));
+    });
+
+    // Modal Close Buttons (must re-query to pick up new modals added to HTML)
     document.querySelectorAll('.modal-close-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const overlay = e.target.closest('.modal-overlay');
@@ -1877,7 +2010,7 @@
       });
     });
 
-    // Close modal on background click
+    // Close modal on background click (re-query to include new modals)
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeModal(overlay);
@@ -1967,11 +2100,207 @@
     initAutocomplete();
   }
 
+  // --- Firebase Auth Handlers ---
+  async function signInWithGoogle() {
+    if (!window._fbAuth || !window._fbSignInWithPopup || !window._fbGoogleProvider) {
+      alert('Firebase is not configured yet. Please follow the setup instructions in firebase-config.js.');
+      return;
+    }
+    try {
+      await window._fbSignInWithPopup(window._fbAuth, window._fbGoogleProvider);
+      // onAuthStateChanged will fire and handle the rest
+    } catch (err) {
+      if (err.code !== 'auth/popup-closed-by-user') {
+        console.error('Sign-in failed:', err);
+        alert('Sign-in failed. Please try again.');
+      }
+    }
+  }
+
+  async function signOutUser() {
+    if (!window._fbAuth || !window._fbSignOut) return;
+    try {
+      detachFirestoreListener();
+      await window._fbSignOut(window._fbAuth);
+      // onAuthStateChanged will fire and handle the rest
+    } catch (err) {
+      console.error('Sign-out failed:', err);
+    }
+  }
+
+  function handleAuthStateChange(user) {
+    currentUser = user;
+
+    if (user) {
+      // --- Signed In ---
+      closeModal(document.getElementById('modal-profile'));
+      renderProfileButton(user);
+      setSyncDot('syncing');
+
+      // Check if we should offer local words import
+      const importDone = localStorage.getItem(IMPORT_DONE_KEY);
+      const localWordsRaw = localStorage.getItem(STORAGE_KEY);
+      let localWords = [];
+      try {
+        localWords = localWordsRaw ? JSON.parse(localWordsRaw) : [];
+        // Filter out the seed/initial words
+        localWords = localWords.filter(w =>
+          !['w-1', 'w-2', 'w-3'].includes(w.id)
+        );
+      } catch (e) { localWords = []; }
+
+      if (!importDone && localWords.length > 0) {
+        // Show import prompt
+        const msg = document.getElementById('import-local-msg');
+        if (msg) {
+          msg.innerHTML = `You have <strong>${localWords.length} word${localWords.length !== 1 ? 's' : ''}</strong> saved locally on this device. Import them into your account so they sync everywhere?`;
+        }
+        document.getElementById('modal-import-local').classList.remove('hidden');
+      } else {
+        localStorage.setItem(IMPORT_DONE_KEY, '1');
+      }
+
+      // Start real-time listener (this populates wordsState from Firestore)
+      attachFirestoreListener(user.uid);
+
+    } else {
+      // --- Signed Out ---
+      detachFirestoreListener();
+      renderProfileButton(null);
+      setSyncDot('local');
+
+      // Fall back to localStorage
+      loadWords();
+      renderApp();
+    }
+  }
+
+  async function confirmLocalImport() {
+    const localWordsRaw = localStorage.getItem(STORAGE_KEY);
+    let localWords = [];
+    try {
+      localWords = localWordsRaw ? JSON.parse(localWordsRaw) : [];
+      localWords = localWords.filter(w => !['w-1', 'w-2', 'w-3'].includes(w.id));
+    } catch (e) { localWords = []; }
+
+    localStorage.setItem(IMPORT_DONE_KEY, '1');
+    closeModal(document.getElementById('modal-import-local'));
+
+    if (localWords.length > 0) {
+      await batchUploadWordsToFirestore(localWords);
+      // The onSnapshot listener will auto-refresh wordsState
+    }
+  }
+
+  // --- Profile UI ---
+  function renderProfileButton(user) {
+    const signedOutEl = document.getElementById('profile-signed-out');
+    const avatarEl = document.getElementById('profile-avatar');
+    if (!signedOutEl || !avatarEl) return;
+
+    if (user) {
+      signedOutEl.classList.add('hidden');
+      avatarEl.classList.remove('hidden');
+
+      if (user.photoURL) {
+        avatarEl.innerHTML = `<img src="${user.photoURL}" alt="${escapeHtml(user.displayName || 'User')}" class="profile-avatar-img">`;
+      } else {
+        const initials = (user.displayName || user.email || 'U')
+          .split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
+        avatarEl.textContent = initials;
+        avatarEl.classList.add('profile-avatar-initials');
+      }
+    } else {
+      signedOutEl.classList.remove('hidden');
+      avatarEl.classList.add('hidden');
+      avatarEl.innerHTML = '';
+      avatarEl.classList.remove('profile-avatar-initials');
+    }
+  }
+
+  function openProfileModal() {
+    const modal = document.getElementById('modal-profile');
+    const titleEl = document.getElementById('profile-modal-title');
+    const signedOutView = document.getElementById('profile-signedout-view');
+    const signedInView = document.getElementById('profile-signedin-view');
+
+    if (currentUser) {
+      if (titleEl) titleEl.textContent = 'My Account';
+      if (signedOutView) signedOutView.classList.add('hidden');
+      if (signedInView) signedInView.classList.remove('hidden');
+
+      const nameEl = document.getElementById('profile-display-name');
+      const emailEl = document.getElementById('profile-email');
+      const modalAvatarEl = document.getElementById('profile-modal-avatar');
+      if (nameEl) nameEl.textContent = currentUser.displayName || 'Signed In';
+      if (emailEl) emailEl.textContent = currentUser.email || '';
+      if (modalAvatarEl) {
+        if (currentUser.photoURL) {
+          modalAvatarEl.innerHTML = `<img src="${currentUser.photoURL}" alt="avatar" class="profile-modal-avatar-img">`;
+        } else {
+          const initials = (currentUser.displayName || currentUser.email || 'U')
+            .split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
+          modalAvatarEl.textContent = initials;
+          modalAvatarEl.classList.add('profile-avatar-initials');
+        }
+      }
+    } else {
+      if (titleEl) titleEl.textContent = 'Sign In';
+      if (signedOutView) signedOutView.classList.remove('hidden');
+      if (signedInView) signedInView.classList.add('hidden');
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  // --- Sync Status Dot ---
+  function setSyncDot(state) {
+    // state: 'local' | 'syncing' | 'synced'
+    const dot = document.getElementById('sync-dot');
+    const inlineDot = document.getElementById('profile-sync-dot-inline');
+    const syncLabel = document.getElementById('profile-sync-label');
+    if (!dot) return;
+
+    dot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
+    if (inlineDot) inlineDot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
+
+    if (state === 'local') {
+      dot.classList.add('sync-dot--local');
+      dot.title = 'Local mode – sign in to sync across devices';
+      if (syncLabel) syncLabel.textContent = 'Local mode';
+    } else if (state === 'syncing') {
+      dot.classList.add('sync-dot--syncing');
+      dot.title = 'Syncing...';
+      if (inlineDot) inlineDot.classList.add('sync-dot--syncing');
+      if (syncLabel) syncLabel.textContent = 'Syncing...';
+    } else {
+      dot.classList.add('sync-dot--synced');
+      dot.title = 'Synced across all devices';
+      if (inlineDot) inlineDot.classList.add('sync-dot--synced');
+      if (syncLabel) syncLabel.textContent = 'Synced across all devices';
+    }
+  }
+
   // --- App Initialization ---
   function init() {
+    // Start in local mode
     loadWords();
     initEvents();
     renderApp();
+    setSyncDot('local');
+
+    // Wire Firebase auth when ready
+    function wireFirebase() {
+      if (window._fbOnAuthStateChanged && window._fbAuth) {
+        window._fbOnAuthStateChanged(window._fbAuth, handleAuthStateChange);
+      }
+    }
+
+    if (window._firebaseReady) {
+      wireFirebase();
+    } else {
+      document.addEventListener('firebase-ready', wireFirebase, { once: true });
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
