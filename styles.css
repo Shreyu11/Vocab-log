@@ -1280,7 +1280,7 @@ html, body {
   bottom: 0;
   background: rgba(15, 15, 15, 0.4);
   backdrop-filter: blur(3px);
-  z-index: 1000;
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;

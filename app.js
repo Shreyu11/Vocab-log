@@ -1986,18 +1986,54 @@
     }
 
     // Modal Triggers
-    btnMobileActivity.addEventListener('click', openMobileActivity);
-    document.getElementById('btn-flashcards').addEventListener('click', openFlashcards);
-    document.getElementById('btn-export-import').addEventListener('click', () => modalSync.classList.remove('hidden'));
+    const btnFlashcards = document.getElementById('btn-flashcards');
+    if (btnFlashcards) btnFlashcards.addEventListener('click', openFlashcards);
 
-    // Profile button
-    document.getElementById('btn-profile').addEventListener('click', openProfileModal);
-    document.getElementById('btn-google-signin').addEventListener('click', signInWithGoogle);
-    document.getElementById('btn-signout').addEventListener('click', signOutUser);
+    const btnExportImport = document.getElementById('btn-export-import');
+    if (btnExportImport) btnExportImport.addEventListener('click', () => {
+      if (modalSync) modalSync.classList.remove('hidden');
+    });
+
+    if (btnMobileActivity) btnMobileActivity.addEventListener('click', openMobileActivity);
+
+    // Profile & Auth Triggers
+    const btnProfile = document.getElementById('btn-profile');
+    if (btnProfile) btnProfile.addEventListener('click', openProfileModal);
+
+    const btnGoogleSignin = document.getElementById('btn-google-signin');
+    if (btnGoogleSignin) btnGoogleSignin.addEventListener('click', signInWithGoogle);
+
+    const btnSignout = document.getElementById('btn-signout');
+    if (btnSignout) btnSignout.addEventListener('click', signOutUser);
+
+    // Document-level delegation for buttons just in case of DOM re-renders
+    document.addEventListener('click', (e) => {
+      const profileBtn = e.target.closest('#btn-profile, .btn-profile');
+      if (profileBtn) {
+        e.preventDefault();
+        openProfileModal();
+        return;
+      }
+      const flashcardsBtn = e.target.closest('#btn-flashcards');
+      if (flashcardsBtn) {
+        e.preventDefault();
+        openFlashcards();
+        return;
+      }
+      const downloadBtn = e.target.closest('#btn-export-import');
+      if (downloadBtn) {
+        e.preventDefault();
+        if (modalSync) modalSync.classList.remove('hidden');
+        return;
+      }
+    });
 
     // Local import prompt buttons
-    document.getElementById('btn-confirm-local-import').addEventListener('click', confirmLocalImport);
-    document.getElementById('btn-skip-local-import').addEventListener('click', () => {
+    const btnConfirmImport = document.getElementById('btn-confirm-local-import');
+    if (btnConfirmImport) btnConfirmImport.addEventListener('click', confirmLocalImport);
+
+    const btnSkipImport = document.getElementById('btn-skip-local-import');
+    if (btnSkipImport) btnSkipImport.addEventListener('click', () => {
       localStorage.setItem(IMPORT_DONE_KEY, '1');
       closeModal(document.getElementById('modal-import-local'));
     });
