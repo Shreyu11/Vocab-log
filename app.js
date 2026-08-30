@@ -344,6 +344,33 @@
     return repaired;
   }
 
+  // Helper: Sort words canonically:
+  // 1. Date descending (latest date first)
+  // 2. Creation timestamp / ID descending (latest added word on top within the same day)
+  function compareWordsDesc(a, b) {
+    const da = parseFormattedDate(a.dateFormatted || a.date).getTime();
+    const db2 = parseFormattedDate(b.dateFormatted || b.date).getTime();
+    if (da !== db2) return db2 - da;
+
+    const getTimestamp = (w) => {
+      if (w.createdAt) {
+        if (typeof w.createdAt === 'number') return w.createdAt;
+        if (w.createdAt.toMillis) return w.createdAt.toMillis();
+        if (w.createdAt.seconds) return w.createdAt.seconds * 1000;
+      }
+      if (w.id && typeof w.id === 'string') {
+        const parts = w.id.split('-');
+        if (parts.length >= 2) {
+          const num = parseInt(parts[1], 10);
+          if (!isNaN(num)) return num;
+        }
+      }
+      return 0;
+    };
+
+    return getTimestamp(b) - getTimestamp(a);
+  }
+
   function loadWords() {
     // Only used in local (signed-out) mode
     try {
@@ -356,9 +383,11 @@
         wordsState.forEach(w => {
           if (autoRepairWordEntry(w)) repaired = true;
         });
+        wordsState.sort(compareWordsDesc);
         if (repaired) saveWordsLocal();
       } else {
         wordsState = [...INITIAL_WORDS];
+        wordsState.sort(compareWordsDesc);
         saveWordsLocal();
       }
     } catch (e) {
@@ -457,12 +486,8 @@
     const wordsCol = window._fbCollection(window._fbDb, 'users', uid, 'words');
     firestoreUnsubscribe = window._fbOnSnapshot(wordsCol, (snapshot) => {
       wordsState = snapshot.docs.map(d => d.data());
-      // Sort by date desc as canonical order
-      wordsState.sort((a, b) => {
-        const da = parseFormattedDate(a.dateFormatted);
-        const db2 = parseFormattedDate(b.dateFormatted);
-        return db2 - da;
-      });
+      // Sort by date desc, then by creation timestamp desc
+      wordsState.sort(compareWordsDesc);
       // Auto-repair any placeholder entries
       wordsState.forEach(w => autoRepairWordEntry(w));
       saveWordsLocal(); // keep local cache updated
@@ -1437,6 +1462,7 @@
 
     sortedGroupKeys.forEach((dateKey, index) => {
       const items = groupsMap.get(dateKey);
+      items.sort(compareWordsDesc);
       
       const groupEl = document.createElement('div');
       groupEl.className = 'date-group';
