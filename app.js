@@ -383,22 +383,26 @@
     }
   }
 
-  // Batch upload all local words to Firestore (used during local import)
+  // Batch upload all words to Firestore (chunked up to 450 items per batch)
   async function batchUploadWordsToFirestore(words) {
-    if (!currentUser || !window._fbDb || words.length === 0) return;
+    if (!currentUser || !window._fbDb || !words || words.length === 0) return;
     setSyncDot('syncing');
     try {
-      const batch = window._fbWriteBatch(window._fbDb);
-      words.forEach(w => {
-        const docRef = window._fbDoc(
-          window._fbDb,
-          'users', currentUser.uid, 'words', w.id
-        );
-        batch.set(docRef, { ...w, updatedAt: window._fbServerTimestamp() });
-      });
-      await batch.commit();
+      const CHUNK_SIZE = 450;
+      for (let i = 0; i < words.length; i += CHUNK_SIZE) {
+        const chunk = words.slice(i, i + CHUNK_SIZE);
+        const batch = window._fbWriteBatch(window._fbDb);
+        chunk.forEach(w => {
+          const docRef = window._fbDoc(
+            window._fbDb,
+            'users', currentUser.uid, 'words', w.id
+          );
+          batch.set(docRef, { ...w, updatedAt: window._fbServerTimestamp() });
+        });
+        await batch.commit();
+      }
     } catch (e) {
-      console.error('Batch upload failed:', e);
+      console.error('Batch upload to Firestore failed:', e);
     } finally {
       setSyncDot('synced');
     }
@@ -1809,11 +1813,13 @@
     let currentDateStr = formatDateToRequired(new Date());
     let importedCount = 0;
     let currentItem = null;
+    const newItems = [];
 
     const commitCurrent = () => {
       if (currentItem && currentItem.word && currentItem.meaning) {
         currentItem.id = 'w-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
         wordsState.push(currentItem);
+        newItems.push(currentItem);
         importedCount++;
       }
       currentItem = null;
@@ -1865,6 +1871,9 @@
 
     if (importedCount > 0) {
       saveWordsLocal();
+      if (currentUser) {
+        batchUploadWordsToFirestore(newItems);
+      }
       renderApp();
       closeModal(modalSync);
       importText.value = '';
