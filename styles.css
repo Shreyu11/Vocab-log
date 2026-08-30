@@ -21,6 +21,7 @@
 
   --accent-brand: #2f3437;
   --accent-brand-hover: #191919;
+  --accent: #2f3437; /* alias for inline SVG stroke references */
 
   /* Monochromatic Notion Gray Contribution Matrix Palette */
   --github-level-0: #ebedf0;
@@ -1668,3 +1669,256 @@ html, body {
 .hidden {
   display: none !important;
 }
+
+/* ==========================================================================
+   Profile Area — Sync Dot + Profile Button
+   ========================================================================== */
+
+/* Container that holds sync dot and profile btn side by side */
+.profile-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* --- Sync Status Dot --- */
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  transition: background-color 0.4s ease;
+  cursor: default;
+}
+
+/* Local / signed out = subtle grey */
+.sync-dot--local {
+  background-color: var(--border-dark);
+}
+
+/* Syncing = amber, pulsing */
+.sync-dot--syncing {
+  background-color: #f59e0b;
+  animation: sync-pulse 1.2s ease-in-out infinite;
+}
+
+/* Synced = green */
+.sync-dot--synced {
+  background-color: #22c55e;
+}
+
+@keyframes sync-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.78); }
+}
+
+/* --- Profile Button (avatar circle / sign-in text) --- */
+.btn-profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-xl);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  padding: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  min-height: 36px;
+  height: 36px;
+}
+
+.btn-profile:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Signed-out state: icon + text pill */
+.profile-signin-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Signed-in state: avatar circle */
+.profile-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #2f3437 0%, #5f6368 100%);
+  color: #fff;
+  letter-spacing: 0.3px;
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.profile-avatar-initials {
+  background: linear-gradient(135deg, #2f3437 0%, #5f6368 100%);
+  color: #fff;
+}
+
+/* ==========================================================================
+   Sign-In / Profile Modal
+   ========================================================================== */
+
+/* Signed-out hero section inside modal */
+.profile-signin-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 20px 8px 24px;
+}
+
+.profile-signin-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 280px;
+}
+
+/* Google Sign-In Button */
+.btn-google-signin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-google-signin:hover {
+  background: var(--bg-hover);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-dark);
+  transform: translateY(-1px);
+}
+
+.btn-google-signin:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Signed-in user card */
+.profile-user-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 14px;
+}
+
+.profile-modal-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #2f3437 0%, #5f6368 100%);
+  color: #fff;
+}
+
+.profile-modal-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-email {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sync status row inside profile modal */
+.profile-sync-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+}
+
+.profile-sync-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Mobile tweaks for profile button */
+@media (max-width: 680px) {
+  .profile-signin-label span {
+    display: none;
+  }
+  .profile-signin-label {
+    padding: 0 10px;
+    gap: 0;
+  }
+  .btn-profile {
+    width: 40px;
+    height: 40px;
+  }
+  .profile-area {
+    gap: 6px;
+  }
+}
+
