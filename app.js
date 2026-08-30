@@ -302,6 +302,29 @@
   }
 
   // --- Storage Management & Data Migration ---
+  // Helper to repair legacy placeholder meanings and generic fallback sentences
+  function autoRepairWordEntry(w) {
+    let repaired = false;
+    if (!w.example || w.example.trim() === '' || w.example.includes('provided an excellent opportunity to')) {
+      w.example = generateFallbackUseCase(w.word, w.meaning);
+      repaired = true;
+    }
+    if (w.meaning && (w.meaning.includes('lexicon entry') || w.meaning.includes('Characteristic of or related to'))) {
+      fetchComprehensiveWordDetails(w.word).then(res => {
+        if (res && res.meaning && !res.meaning.includes('lexicon entry')) {
+          w.meaning = res.meaning;
+          if (res.word) w.word = res.word;
+          if (res.pronunciation) w.pronunciation = res.pronunciation;
+          w.example = res.example || generateFallbackUseCase(w.word, w.meaning);
+          saveWordsLocal();
+          if (currentUser) saveWordToFirestore(w);
+          renderApp();
+        }
+      });
+    }
+    return repaired;
+  }
+
   function loadWords() {
     // Only used in local (signed-out) mode
     try {
@@ -309,13 +332,10 @@
       if (stored) {
         wordsState = JSON.parse(stored);
 
-        // Auto-repair existing words in storage that contain generic fallback sentences
+        // Auto-repair existing words in storage
         let repaired = false;
         wordsState.forEach(w => {
-          if (!w.example || w.example.trim() === '' || w.example.includes('provided an excellent opportunity to')) {
-            w.example = generateFallbackUseCase(w.word, w.meaning);
-            repaired = true;
-          }
+          if (autoRepairWordEntry(w)) repaired = true;
         });
         if (repaired) saveWordsLocal();
       } else {
@@ -342,7 +362,6 @@
     saveWordsLocal(); // always keep local cache in sync
     if (currentUser) {
       // Firestore writes happen individually via saveWordToFirestore / deleteWordFromFirestore
-      // This is a no-op for the Firestore path (individual writes handle it)
     }
   }
 
@@ -425,6 +444,8 @@
         const db2 = parseFormattedDate(b.dateFormatted);
         return db2 - da;
       });
+      // Auto-repair any placeholder entries
+      wordsState.forEach(w => autoRepairWordEntry(w));
       saveWordsLocal(); // keep local cache updated
       renderApp();
       setSyncDot('synced');
@@ -725,13 +746,172 @@
     skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // --- Instant AI Auto-Add Word with Dictionary Validation Check & Primary/Secondary Meanings ---
+  // --- Multi-Source Dictionary Engine (Free Dictionary API + Datamuse Spell Correction + Wiktionary REST) ---
+  async function fetchComprehensiveWordDetails(wordText) {
+    if (!wordText || !wordText.trim()) return null;
+    const cleanWord = wordText.trim();
+    const formatted = cleanWord.charAt(0).toUpperCase() + cleanWord.slice(1);
+    const lower = cleanWord.toLowerCase();
+
+    let phonetic = '';
+    let meaning = '';
+    let example = '';
+
+    const stripHtml = (html) => html.replace(/<[^>]*>?/gm, '').trim();
+
+    // 1. Try Primary Free Dictionary API
+    try {
+      const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.length > 0) {
+          const entry = data[0];
+          phonetic = entry.phonetic || (entry.phonetics?.find(p => p.text)?.text || '');
+          if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
+          meaning = extractPrimaryAndSecondaryMeanings(data);
+          example = extractBestExample(data);
+          if (meaning) {
+            return { found: true, word: formatted, pronunciation: phonetic, meaning, example };
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Primary Dictionary API lookup failed:', e);
+    }
+
+    // 2. Try Datamuse for spelling corrections & definitions
+    try {
+      const datamuseResp = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(lower)}&md=dp&max=5`);
+      if (datamuseResp.ok) {
+        const list = await datamuseResp.json();
+        if (list && list.length > 0) {
+          for (const item of list) {
+            if (!item.word) continue;
+
+            // If the item word differs (spelling correction, e.g. "sacrilige" -> "sacrilege"), try Dictionary API with corrected word
+            if (item.word.toLowerCase() !== lower) {
+              try {
+                const fixResp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(item.word)}`);
+                if (fixResp.ok) {
+                  const fixData = await fixResp.json();
+                  if (fixData && fixData.length > 0) {
+                    const fixMeaning = extractPrimaryAndSecondaryMeanings(fixData);
+                    if (fixMeaning) {
+                      const fixPhonetic = fixData[0].phonetic || (fixData[0].phonetics?.find(p => p.text)?.text || '');
+                      const fixFormatted = item.word.charAt(0).toUpperCase() + item.word.slice(1);
+                      return {
+                        found: true,
+                        word: fixFormatted,
+                        pronunciation: fixPhonetic ? (fixPhonetic.startsWith('/') ? fixPhonetic : `/${fixPhonetic}/`) : '',
+                        meaning: fixMeaning,
+                        example: extractBestExample(fixData) || generateFallbackUseCase(fixFormatted, fixMeaning)
+                      };
+                    }
+                  }
+                }
+              } catch (e) { /* continue */ }
+            }
+
+            // If item has definitions directly in Datamuse
+            if (item.defs && item.defs.length > 0) {
+              const defs = item.defs
+                .map(d => {
+                  const parts = d.split('\t');
+                  return parts.length > 1 ? parts[1].trim() : d.trim();
+                })
+                .filter(d => d.length > 0);
+
+              if (defs.length > 0) {
+                const itemFormatted = item.word.charAt(0).toUpperCase() + item.word.slice(1);
+                meaning = defs.length >= 2 ? `1. ${defs[0]}\n2. ${defs[1]}` : defs[0];
+                return {
+                  found: true,
+                  word: itemFormatted,
+                  pronunciation: phonetic,
+                  meaning,
+                  example: generateFallbackUseCase(itemFormatted, meaning)
+                };
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Datamuse lookup failed:', e);
+    }
+
+    // 3. Try Wiktionary REST API for rich definitions
+    try {
+      const wikiResp = await fetch(`https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(lower)}`);
+      if (wikiResp.ok) {
+        const wikiData = await wikiResp.json();
+        if (wikiData && wikiData.en && wikiData.en.length > 0) {
+          const wikiDefs = [];
+          for (const posBlock of wikiData.en) {
+            if (posBlock.definitions) {
+              for (const defObj of posBlock.definitions) {
+                if (defObj.definition) {
+                  const clean = stripHtml(defObj.definition);
+                  if (clean && !wikiDefs.includes(clean)) {
+                    wikiDefs.push(clean);
+                  }
+                }
+              }
+            }
+          }
+          if (wikiDefs.length > 0) {
+            meaning = wikiDefs.length >= 2 ? `1. ${wikiDefs[0]}\n2. ${wikiDefs[1]}` : wikiDefs[0];
+            return {
+              found: true,
+              word: formatted,
+              pronunciation: phonetic,
+              meaning,
+              example: generateFallbackUseCase(formatted, meaning)
+            };
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Wiktionary lookup failed:', e);
+    }
+
+    // 4. Try base/stem words via suffix stripping
+    const baseCandidates = deriveBaseWords(lower);
+    for (const baseWord of baseCandidates) {
+      if (baseWord === lower) continue;
+      try {
+        const baseResp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(baseWord)}`);
+        if (baseResp.ok) {
+          const baseData = await baseResp.json();
+          if (baseData && baseData.length > 0) {
+            const baseMeaning = extractPrimaryAndSecondaryMeanings(baseData);
+            if (baseMeaning) {
+              const basePhon = baseData[0].phonetic || (baseData[0].phonetics?.find(p => p.text)?.text || '');
+              return {
+                found: true,
+                word: formatted,
+                pronunciation: basePhon ? (basePhon.startsWith('/') ? basePhon : `/${basePhon}/`) : '',
+                meaning: baseMeaning,
+                example: extractBestExample(baseData) || generateFallbackUseCase(formatted, baseMeaning)
+              };
+            }
+          }
+        }
+      } catch (e) { /* continue */ }
+    }
+
+    if (meaning) {
+      return { found: true, word: formatted, pronunciation: phonetic, meaning, example: example || generateFallbackUseCase(formatted, meaning) };
+    }
+
+    return null;
+  }
+
+  // --- Instant AI Auto-Add Word with Multi-Source Dictionary Validation & Rich Meanings ---
   async function aiAutoAddWord(wordText, fromSuggestion = false) {
     if (!wordText || !wordText.trim()) return;
     const cleanWord = wordText.trim();
-
-    // Capitalize first letter cleanly
-    const formattedWord = cleanWord.charAt(0).toUpperCase() + cleanWord.slice(1);
+    let formattedWord = cleanWord.charAt(0).toUpperCase() + cleanWord.slice(1);
 
     // Check duplicate first
     if (checkDuplicateAndShowPopup(formattedWord)) return;
@@ -746,113 +926,30 @@
     const todayFormatted = formatDateToRequired(new Date());
     const newId = 'w-' + Date.now();
 
-    // Words selected from the autocomplete suggestion list are already sourced from a
-    // dictionary API — skip strict re-validation and just fetch their definitions.
     let isValidWord = fromSuggestion;
     let fetchedMeaning = '';
     let fetchedPron = '';
     let fetchedExample = '';
 
-    // 2. Perform Dictionary API Validation + Definition Fetch
-    try {
-      const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(formattedWord)}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.length > 0) {
-          isValidWord = true;
-          // Use first entry for phonetic (they're usually identical across entries)
-          const entry = data[0];
+    // 2. Query Multi-Source Dictionary Engine
+    const result = await fetchComprehensiveWordDetails(cleanWord);
 
-          let phonetic = entry.phonetic || '';
-          if (!phonetic && entry.phonetics && entry.phonetics.length > 0) {
-            phonetic = entry.phonetics.find(p => p.text)?.text || '';
-          }
-          if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
-          fetchedPron = phonetic;
-
-          // Extract meanings across ALL entries using preference-ordered POS selection
-          fetchedMeaning = extractPrimaryAndSecondaryMeanings(data);
-
-          // Find best example across all entries (prefer adjective/verb)
-          fetchedExample = extractBestExample(data);
-        }
-      } else if (!fromSuggestion) {
-        // Backup validation + definition fetch via Datamuse API (with md=d for definitions)
-        const datamuseResp = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(formattedWord.toLowerCase())}&md=d&max=1`);
-        if (datamuseResp.ok) {
-          const datamuseData = await datamuseResp.json();
-          if (datamuseData && datamuseData.length > 0 && datamuseData[0].word.toLowerCase() === formattedWord.toLowerCase()) {
-            isValidWord = true;
-
-            // Extract definitions from Datamuse if available
-            if (datamuseData[0].defs && datamuseData[0].defs.length > 0) {
-              const datamuseDefs = datamuseData[0].defs
-                .map(d => {
-                  // Datamuse defs format: "pos\tdefinition"
-                  const parts = d.split('\t');
-                  return parts.length > 1 ? parts[1].trim() : d.trim();
-                })
-                .filter(d => d.length > 0);
-              if (datamuseDefs.length >= 2) {
-                fetchedMeaning = `1. ${datamuseDefs[0]}\n2. ${datamuseDefs[1]}`;
-              } else if (datamuseDefs.length === 1) {
-                fetchedMeaning = datamuseDefs[0];
-              }
-            }
-
-            // If Datamuse had no definitions, try base/root word candidates in primary Dictionary API
-            if (!fetchedMeaning) {
-              const baseCandidates = deriveBaseWords(formattedWord.toLowerCase());
-              for (const baseWord of baseCandidates) {
-                if (baseWord === formattedWord.toLowerCase()) continue;
-                try {
-                  const baseResp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(baseWord)}`);
-                  if (baseResp.ok) {
-                    const baseData = await baseResp.json();
-                    if (baseData && baseData.length > 0) {
-                      const baseMeaning = extractPrimaryAndSecondaryMeanings(baseData);
-                      if (baseMeaning) {
-                        fetchedMeaning = baseMeaning;
-                      }
-                      // Also grab pronunciation from base word if available
-                      if (!fetchedPron) {
-                        let phonetic = baseData[0].phonetic || '';
-                        if (!phonetic && baseData[0].phonetics && baseData[0].phonetics.length > 0) {
-                          phonetic = baseData[0].phonetics.find(p => p.text)?.text || '';
-                        }
-                        if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
-                        fetchedPron = phonetic;
-                      }
-                      // Also grab best example from base word
-                      if (!fetchedExample) {
-                        fetchedExample = extractBestExample(baseData);
-                      }
-                      if (fetchedMeaning) break; // Found a good base word, stop trying
-                    }
-                  }
-                } catch (e) {
-                  console.warn('Base word lookup failed:', e);
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch (e) {
-      // Network error — dictionary API is unreachable. Don't block the user for this;
-      // treat word as valid so it can still be added.
-      console.warn('Word validation network check failed:', e);
+    if (result && result.meaning) {
       isValidWord = true;
+      formattedWord = result.word; // auto-correct spelling if detected (e.g. Sacrilige -> Sacrilege)
+      fetchedPron = result.pronunciation || '';
+      fetchedMeaning = result.meaning;
+      fetchedExample = result.example || generateFallbackUseCase(formattedWord, fetchedMeaning);
     }
 
-    // Ensure smooth processing state (minimum 800ms shimmer pulse)
+    // Ensure smooth processing state (minimum 600ms shimmer pulse)
     const elapsedTime = Date.now() - startTime;
-    const minDelay = 800;
+    const minDelay = 600;
     if (elapsedTime < minDelay) {
       await new Promise(resolve => setTimeout(resolve, minDelay - elapsedTime));
     }
 
-    // Validation Failed: Word does NOT exist in English dictionary
+    // Validation Failed: Word does NOT exist across any dictionary sources
     if (!isValidWord) {
       // Remove skeleton shimmer card
       const skCard = document.getElementById(skeletonId);
@@ -875,7 +972,7 @@
     }
 
     if (!fetchedMeaning) {
-      fetchedMeaning = `Refers to ${formattedWord.toLowerCase()}; lexicon entry.`;
+      fetchedMeaning = `1. Characteristic of or related to ${formattedWord.toLowerCase()}.`;
     }
 
     if (fetchedExample) {
@@ -925,103 +1022,21 @@
       return;
     }
     btnAutofill.disabled = true;
-    autofillHint.textContent = 'Searching dictionary...';
+    autofillHint.textContent = 'Searching dictionaries...';
     autofillHint.style.color = 'var(--text-muted)';
 
     try {
-      const trimmedWord = wordText.trim();
-      let phonetic = '';
-      let meaningText = '';
-      let exampleText = '';
-      let foundData = false;
-
-      // 1. Try primary Dictionary API
-      const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(trimmedWord)}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.length > 0) {
-          foundData = true;
-          const entry = data[0];
-          
-          phonetic = entry.phonetic || '';
-          if (!phonetic && entry.phonetics && entry.phonetics.length > 0) {
-            phonetic = entry.phonetics.find(p => p.text)?.text || '';
-          }
-          if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
-
-          // Extract meanings across ALL entries using preference-ordered POS selection
-          meaningText = extractPrimaryAndSecondaryMeanings(data);
-
-          // Find best example across all entries (prefer adjective/verb)
-          exampleText = extractBestExample(data);
-        }
-      }
-
-      // 2. Fallback: try Datamuse for definitions
-      if (!foundData || !meaningText) {
-        const datamuseResp = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(trimmedWord.toLowerCase())}&md=d&max=1`);
-        if (datamuseResp.ok) {
-          const datamuseData = await datamuseResp.json();
-          if (datamuseData && datamuseData.length > 0 && datamuseData[0].word.toLowerCase() === trimmedWord.toLowerCase()) {
-            foundData = true;
-            if (datamuseData[0].defs && datamuseData[0].defs.length > 0) {
-              const datamuseDefs = datamuseData[0].defs
-                .map(d => {
-                  const parts = d.split('\t');
-                  return parts.length > 1 ? parts[1].trim() : d.trim();
-                })
-                .filter(d => d.length > 0);
-              if (!meaningText) {
-                if (datamuseDefs.length >= 2) {
-                  meaningText = `1. ${datamuseDefs[0]}\n2. ${datamuseDefs[1]}`;
-                } else if (datamuseDefs.length === 1) {
-                  meaningText = datamuseDefs[0];
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // 3. Fallback: try base/root word candidates in primary Dictionary API
-      if (!meaningText) {
-        const baseCandidates = deriveBaseWords(trimmedWord.toLowerCase());
-        for (const baseWord of baseCandidates) {
-          if (baseWord === trimmedWord.toLowerCase()) continue;
-          try {
-            const baseResp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(baseWord)}`);
-            if (baseResp.ok) {
-              const baseData = await baseResp.json();
-              if (baseData && baseData.length > 0) {
-                foundData = true;
-                meaningText = extractPrimaryAndSecondaryMeanings(baseData) || '';
-                if (!phonetic) {
-                  phonetic = baseData[0].phonetic || '';
-                  if (!phonetic && baseData[0].phonetics && baseData[0].phonetics.length > 0) {
-                    phonetic = baseData[0].phonetics.find(p => p.text)?.text || '';
-                  }
-                  if (phonetic && !phonetic.startsWith('/')) phonetic = `/${phonetic}/`;
-                }
-                if (!exampleText) {
-                  exampleText = extractBestExample(baseData);
-                }
-                if (meaningText) break; // Found a good base word, stop trying
-              }
-            }
-          } catch (e) {
-            console.warn('Base word lookup failed:', e);
-          }
-        }
-      }
-
-      if (!foundData) {
+      const result = await fetchComprehensiveWordDetails(wordText.trim());
+      if (!result || !result.meaning) {
         throw new Error('Word not found in any dictionary source');
       }
 
-      if (phonetic && !inputPronunciation.value) inputPronunciation.value = phonetic;
-      if (meaningText && !inputMeaning.value) inputMeaning.value = meaningText;
-      if (!exampleText) exampleText = generateFallbackUseCase(wordText, meaningText);
-      if (!inputExample.value) inputExample.value = exampleText;
+      if (result.word && inputWord.value.toLowerCase() !== result.word.toLowerCase()) {
+        inputWord.value = result.word; // auto-correct spelling in input
+      }
+      if (result.pronunciation && !inputPronunciation.value) inputPronunciation.value = result.pronunciation;
+      if (result.meaning && !inputMeaning.value) inputMeaning.value = result.meaning;
+      if (!inputExample.value) inputExample.value = result.example || generateFallbackUseCase(result.word, result.meaning);
 
       autofillHint.textContent = 'Successfully filled primary & secondary details!';
       autofillHint.style.color = '#16a34a';
