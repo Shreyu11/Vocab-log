@@ -704,16 +704,86 @@
     if (mobileClearSearchBtn) mobileClearSearchBtn.classList.toggle('hidden', !hasValue);
   }
 
-  // --- Speech Synthesis Pronunciation ---
-  function speakWord(wordText) {
+  // --- Natural Speech Synthesis & Human Audio Pronunciation ---
+  let selectedSpeechVoice = null;
+
+  function getBestNaturalVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices || voices.length === 0) return null;
+
+    // Preferred natural, expressive English voices
+    const PREFERRED_VOICES = [
+      'Google US English',
+      'Google UK English Female',
+      'Samantha (Enhanced)',
+      'Samantha',
+      'Daniel (Enhanced)',
+      'Daniel',
+      'Karen',
+      'Moira',
+      'Serena',
+      'Tessa',
+      'Victoria',
+      'Alex',
+      'Microsoft Jenny Online (Natural)',
+      'Microsoft Guy Online (Natural)',
+      'Microsoft Aria Online (Natural)',
+      'Microsoft Steffan Online (Natural)'
+    ];
+
+    for (const name of PREFERRED_VOICES) {
+      const match = voices.find(v => v.name.toLowerCase().includes(name.toLowerCase()));
+      if (match) return match;
+    }
+
+    // High-quality English fallback
+    const enVoice = voices.find(v => (v.lang === 'en-US' || v.lang === 'en-GB') && !v.name.includes('Bad') && !v.name.includes('Bells')) ||
+                    voices.find(v => v.lang.startsWith('en'));
+    return enVoice || voices[0];
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      selectedSpeechVoice = getBestNaturalVoice();
+    };
+  }
+
+  async function speakWord(wordText, directAudioUrl = '') {
+    if (!wordText || !wordText.trim()) return;
+    const clean = wordText.trim();
+
+    // 1. If direct human recording URL is provided, play authentic recording
+    if (directAudioUrl && directAudioUrl.startsWith('http')) {
+      try {
+        const audio = new Audio(directAudioUrl);
+        await audio.play();
+        return;
+      } catch (e) {
+        console.warn('Direct audio playback failed, falling back to natural speech synthesis:', e);
+      }
+    }
+
+    // 2. High-quality Text-to-Speech
     if (!('speechSynthesis' in window)) {
       alert('Text-to-speech audio is not supported in this browser.');
       return;
     }
+
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(wordText);
-    utterance.rate = 0.85;
+    const utterance = new SpeechSynthesisUtterance(clean);
+
+    if (!selectedSpeechVoice) {
+      selectedSpeechVoice = getBestNaturalVoice();
+    }
+    if (selectedSpeechVoice) {
+      utterance.voice = selectedSpeechVoice;
+    }
+
+    utterance.rate = 0.95; // Natural human cadence (not dragged or pitched down)
+    utterance.pitch = 1.0; // Clear, balanced pitch
     utterance.lang = 'en-US';
+
     window.speechSynthesis.speak(utterance);
   }
 
