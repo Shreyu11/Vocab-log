@@ -220,6 +220,8 @@
 
     // 1. Curated Dictionary Map for popular lexicon words
     const CURATED_EXAMPLES = {
+      'sacrilege': 'Damaging the ancient temple artifacts was considered an unforgivable act of sacrilege.',
+      'sacrilige': 'Damaging the ancient temple artifacts was considered an unforgivable act of sacrilege.',
       'coroner': 'The coroner concluded that the cause of death was due to natural circumstances.',
       'elephantine': 'The museum featured an elephantine bronze sculpture that awed every visitor.',
       'industrious': 'She was industrious enough to finish the complex report a full week before the deadline.',
@@ -268,48 +270,65 @@
 
     if (pos === 'adjective') {
       const adjTemplates = [
-        `The team was praised for their ${lower} approach to solving the problem.`,
-        `Observers were struck by the ${lower} nature of the design.`,
-        `Her ${lower} style left a lasting impression on everyone at the conference.`,
-        `It requires a ${lower} mindset to navigate such complex challenges.`
+        `The critics praised the ${lower} atmosphere created throughout the performance.`,
+        `Her ${lower} insights helped the team view the problem from a fresh perspective.`,
+        `The architect was renowned for his ${lower} style and attention to detail.`,
+        `They maintained a ${lower} attitude even during the most demanding phases.`
       ];
       return adjTemplates[index % adjTemplates.length];
     } else if (pos === 'verb') {
       const verbTemplates = [
-        `The committee gathered to ${lower} the proposed guidelines before approval.`,
-        `Key evidence was brought forward to ${lower} the original findings.`,
-        `Her strategic decision helped to ${lower} the overall workflow.`,
-        `They worked together to ${lower} the project goals ahead of the deadline.`
+        `The team met regularly to ${lower} key details before the final release.`,
+        `His discovery helped to ${lower} long-standing questions in the field.`,
+        `Careful planning allowed them to ${lower} resources more effectively.`,
+        `The author sought to ${lower} complex themes in an accessible manner.`
       ];
       return verbTemplates[index % verbTemplates.length];
     } else if (pos === 'adverb') {
       const advTemplates = [
-        `The task was ${lower} completed by the experienced research team.`,
-        `She ${lower} handled the delicate situation during the negotiations.`,
-        `The documents were ${lower} reviewed before final submission.`
+        `The team ${lower} executed the plan despite unexpected obstacles.`,
+        `She ${lower} articulated the core principles during the discussion.`,
+        `The project was ${lower} managed from inception to completion.`
       ];
       return advTemplates[index % advTemplates.length];
     } else {
       // Noun templates
       const nounTemplates = [
-        `Understanding the role of ${lower} played a pivotal part in the investigation.`,
-        `The report highlighted how ${lower} impacts the broader organization.`,
-        `She made a detailed study of ${lower} as part of her academic research.`,
-        `A clear example of ${lower} can be observed in everyday situations.`
+        `Scholars often cite the significance of ${lower} in historical literature.`,
+        `The sudden occurrence of ${lower} prompted an immediate reevaluation of the plan.`,
+        `Her thorough exploration of ${lower} added depth to the entire study.`,
+        `The concept of ${lower} remains a central theme in modern discourse.`
       ];
       return nounTemplates[index % nounTemplates.length];
     }
   }
 
   // --- Storage Management & Data Migration ---
+  const ROBOTIC_PATTERNS = [
+    'lexicon entry',
+    'can be observed in everyday situations',
+    'provided an excellent opportunity to',
+    'played a pivotal part in the investigation',
+    'impacts the broader organization',
+    'made a detailed study of',
+    'approach to solving the problem'
+  ];
+
+  function isRoboticOrPlaceholder(w) {
+    if (!w) return false;
+    const meaning = (w.meaning || '').toLowerCase();
+    const example = (w.example || '').toLowerCase();
+    return ROBOTIC_PATTERNS.some(p => meaning.includes(p) || example.includes(p));
+  }
+
   // Helper to repair legacy placeholder meanings and generic fallback sentences
   function autoRepairWordEntry(w) {
     let repaired = false;
-    if (!w.example || w.example.trim() === '' || w.example.includes('provided an excellent opportunity to')) {
+    if (!w.example || w.example.trim() === '' || isRoboticOrPlaceholder(w)) {
       w.example = generateFallbackUseCase(w.word, w.meaning);
       repaired = true;
     }
-    if (w.meaning && (w.meaning.includes('lexicon entry') || w.meaning.includes('Characteristic of or related to'))) {
+    if (isRoboticOrPlaceholder(w) || (w.meaning && w.meaning.includes('lexicon entry'))) {
       fetchComprehensiveWordDetails(w.word).then(res => {
         if (res && res.meaning && !res.meaning.includes('lexicon entry')) {
           w.meaning = res.meaning;
