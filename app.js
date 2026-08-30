@@ -716,7 +716,6 @@
         <div class="skeleton-shimmer skeleton-box-line"></div>
       </div>
     `;
-    }
 
     targetListEl.insertBefore(skCard, targetListEl.firstChild);
     skCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
