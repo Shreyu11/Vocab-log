@@ -226,7 +226,7 @@ html, body {
   z-index: 1000;
   background: var(--bg-main);
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
   gap: 24px;
   align-items: center;
   padding-top: 18px;
