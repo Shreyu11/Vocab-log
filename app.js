@@ -2433,25 +2433,33 @@
     const dot = document.getElementById('sync-dot');
     const inlineDot = document.getElementById('profile-sync-dot-inline');
     const syncLabel = document.getElementById('profile-sync-label');
-    if (!dot) return;
 
-    dot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
-    if (inlineDot) inlineDot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
+    if (dot) {
+      dot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
+      if (state === 'local') {
+        dot.classList.add('sync-dot--local');
+        dot.title = 'Local mode – sign in to sync across devices';
+      } else if (state === 'syncing') {
+        dot.classList.add('sync-dot--syncing');
+        dot.title = 'Syncing...';
+      } else {
+        dot.classList.add('sync-dot--synced');
+        dot.title = 'Synced across all devices';
+      }
+    }
 
-    if (state === 'local') {
-      dot.classList.add('sync-dot--local');
-      dot.title = 'Local mode – sign in to sync across devices';
-      if (syncLabel) syncLabel.textContent = 'Local mode';
-    } else if (state === 'syncing') {
-      dot.classList.add('sync-dot--syncing');
-      dot.title = 'Syncing...';
-      if (inlineDot) inlineDot.classList.add('sync-dot--syncing');
-      if (syncLabel) syncLabel.textContent = 'Syncing...';
-    } else {
-      dot.classList.add('sync-dot--synced');
-      dot.title = 'Synced across all devices';
-      if (inlineDot) inlineDot.classList.add('sync-dot--synced');
-      if (syncLabel) syncLabel.textContent = 'Synced across all devices';
+    if (inlineDot) {
+      inlineDot.classList.remove('sync-dot--local', 'sync-dot--syncing', 'sync-dot--synced');
+      if (state === 'local') {
+        inlineDot.classList.add('sync-dot--local');
+        if (syncLabel) syncLabel.textContent = 'Local mode';
+      } else if (state === 'syncing') {
+        inlineDot.classList.add('sync-dot--syncing');
+        if (syncLabel) syncLabel.textContent = 'Syncing...';
+      } else {
+        inlineDot.classList.add('sync-dot--synced');
+        if (syncLabel) syncLabel.textContent = 'Synced across all devices';
+      }
     }
   }
 
