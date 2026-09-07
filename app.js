@@ -2368,16 +2368,18 @@
 
   // --- Profile UI ---
   function renderProfileButton(user) {
+    const btnProfile = document.getElementById('btn-profile');
     const signedOutEl = document.getElementById('profile-signed-out');
     const avatarEl = document.getElementById('profile-avatar');
     if (!signedOutEl || !avatarEl) return;
 
     if (user) {
+      if (btnProfile) btnProfile.classList.add('btn-profile--signed-in');
       signedOutEl.classList.add('hidden');
       avatarEl.classList.remove('hidden');
 
       if (user.photoURL) {
-        avatarEl.innerHTML = `<img src="${user.photoURL}" alt="${escapeHtml(user.displayName || 'User')}" class="profile-avatar-img">`;
+        avatarEl.innerHTML = `<img src="${user.photoURL}" alt="${escapeHtml(user.displayName || 'User')}" class="profile-avatar-img" referrerpolicy="no-referrer">`;
       } else {
         const initials = (user.displayName || user.email || 'U')
           .split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
@@ -2385,6 +2387,7 @@
         avatarEl.classList.add('profile-avatar-initials');
       }
     } else {
+      if (btnProfile) btnProfile.classList.remove('btn-profile--signed-in');
       signedOutEl.classList.remove('hidden');
       avatarEl.classList.add('hidden');
       avatarEl.innerHTML = '';
@@ -2410,7 +2413,7 @@
       if (emailEl) emailEl.textContent = currentUser.email || '';
       if (modalAvatarEl) {
         if (currentUser.photoURL) {
-          modalAvatarEl.innerHTML = `<img src="${currentUser.photoURL}" alt="avatar" class="profile-modal-avatar-img">`;
+          modalAvatarEl.innerHTML = `<img src="${currentUser.photoURL}" alt="avatar" class="profile-modal-avatar-img" referrerpolicy="no-referrer">`;
         } else {
           const initials = (currentUser.displayName || currentUser.email || 'U')
             .split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
